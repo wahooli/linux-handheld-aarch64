@@ -16,13 +16,13 @@ up patch will introduce GMU as a component device.
 Signed-off-by: Akhil P Oommen <akhilpo@oss.qualcomm.com>
 Link: https://lore.kernel.org/r/20260513-gmu-sync-state-fix-v1-4-6e33e6aa9b4f@oss.qualcomm.com
 ---
- drivers/gpu/drm/msm/adreno/adreno_device.c | 20 ++++++++++++-----
- drivers/gpu/drm/msm/msm_drv.c              | 35 +++++++++++++++++++++++++-----
+ drivers/gpu/drm/msm/adreno/adreno_device.c | 20 ++++++++++-----
+ drivers/gpu/drm/msm/msm_drv.c              | 35 +++++++++++++++++++++-----
  drivers/gpu/drm/msm/msm_drv.h              |  6 ++---
  3 files changed, 45 insertions(+), 16 deletions(-)
 
 diff --git a/drivers/gpu/drm/msm/adreno/adreno_device.c b/drivers/gpu/drm/msm/adreno/adreno_device.c
-index 66953e551d86..67686424f3a1 100644
+index f048972b8..a0386a235 100644
 --- a/drivers/gpu/drm/msm/adreno/adreno_device.c
 +++ b/drivers/gpu/drm/msm/adreno/adreno_device.c
 @@ -271,18 +271,26 @@ static const struct component_ops a3xx_ops = {
@@ -59,10 +59,10 @@ index 66953e551d86..67686424f3a1 100644
  
  static void adreno_shutdown(struct platform_device *pdev)
 diff --git a/drivers/gpu/drm/msm/msm_drv.c b/drivers/gpu/drm/msm/msm_drv.c
-index b61deafd02c3..af5aa7ff6179 100644
+index e9ae19346..40397b2d5 100644
 --- a/drivers/gpu/drm/msm/msm_drv.c
 +++ b/drivers/gpu/drm/msm/msm_drv.c
-@@ -1097,10 +1097,25 @@ int msm_drv_probe(struct device *master_dev,
+@@ -1186,10 +1186,25 @@ int msm_drv_probe(struct device *master_dev,
  	return 0;
  }
  
@@ -89,8 +89,8 @@ index b61deafd02c3..af5aa7ff6179 100644
 +	struct component_match *match = NULL;
  	int ret;
  
- 	priv = devm_kzalloc(&pdev->dev, sizeof(*priv), GFP_KERNEL);
-@@ -1116,13 +1131,21 @@ int msm_gpu_probe(struct platform_device *pdev,
+ 	priv = devm_kzalloc_obj(&pdev->dev, *priv);
+@@ -1205,13 +1220,21 @@ int msm_gpu_probe(struct platform_device *pdev,
  	if (ret)
  		return ret;
  
@@ -117,10 +117,10 @@ index b61deafd02c3..af5aa7ff6179 100644
  
  static int __init msm_drm_register(void)
 diff --git a/drivers/gpu/drm/msm/msm_drv.h b/drivers/gpu/drm/msm/msm_drv.h
-index 6fcb696ceb7c..6264ff27496f 100644
+index 99ead3d4f..7f8258e2f 100644
 --- a/drivers/gpu/drm/msm/msm_drv.h
 +++ b/drivers/gpu/drm/msm/msm_drv.h
-@@ -544,10 +544,8 @@ extern const struct component_master_ops msm_drm_ops;
+@@ -532,10 +532,8 @@ extern const struct component_master_ops msm_drm_ops;
  int msm_kms_pm_prepare(struct device *dev);
  void msm_kms_pm_complete(struct device *dev);
  
@@ -133,8 +133,3 @@ index 6fcb696ceb7c..6264ff27496f 100644
  int msm_drv_probe(struct device *dev,
  	int (*kms_init)(struct drm_device *dev),
  	struct msm_kms *kms);
-
--- 
-2.51.0
-
-

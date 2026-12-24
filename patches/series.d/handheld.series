@@ -7,6 +7,7 @@ shared/0034-drm-msm-dpu-Restore-the-interconnect-vote-on-runtime-.patch
 0049-drm-msm-dpu-panel-opt-in-8bpc-dither.patch
 0066-drm-msm-dpu-enable-inline-rotation.patch
 0068-drm-msm-dpu-lutdma-dspp-igc-gamut.patch
+0068a-drm-msm-dpu-drop-the-SM8750-DSPP-gamma-block.patch
 0069-dt-bindings-display-msm-dpu-lutdma-reg.patch
 0070-arm64-dts-qcom-dpu-lutdma-reg.patch
 0016-rp5-smooth-brightness-adjustment.patch
@@ -68,7 +69,6 @@ shared/0034-drm-msm-dpu-Restore-the-interconnect-vote-on-runtime-.patch
 0618-drm-msm-dp-dont-fail-audio-prepare-when-display-off.patch
 0030-leds-Add-driver-for-HEROIC-HTR3212.patch
 0054_sn3112-pwm-driver.patch
-20260424_neil_armstrong_arm64_dts_qcom_sm8_456_50_add_missing_cx_power_domain_to_gcc.patch
 0504-mailbox-qcom-ipcc-mask-summary-irq-for-suspend-to-ram.patch
 0505-msm_gem-lock-before-put_iova_spaces.patch
 shared/0204-thermal-qcom-tsens-mask-lower-threshold-irqs-across-suspend.patch
@@ -76,7 +76,6 @@ shared/0204-thermal-qcom-tsens-mask-lower-threshold-irqs-across-suspend.patch
 0511-scsi-ufs-qcom-reenable-irq-on-host-reset-failure.patch
 0512-PCI-qcom-skip-L23-ready-poll-on-SM8550.patch
 0513-PCI-qcom-honour-an-opp-suspend-opp-as-the-non-s2ram-memory-floor.patch
-0001-pcie-update-sm8550-dtsi.patch
 0520-arm64-dts-qcom-sm8550-add-a-pcie-suspend-opp.patch
 0120-20250728_konradybcio_gpu_cc_power_requirements_reality_check.patch
 0121-pmdomain-qcom-rpmhpd-presync-floor-gmu-rails.patch
@@ -88,7 +87,6 @@ shared/0204-thermal-qcom-tsens-mask-lower-threshold-irqs-across-suspend.patch
 0503-ROCKNIX-battery-name.patch
 0901-power-supply-qcom-battmgr-fix-charge-unit.patch
 0902-power-supply-qcom-battmgr-expose-charge-now.patch
-0001-pcie-update-sm8650-dtsi.patch
 0006-add-hw_params-callback-function-to-drm_connector_hdmi_audio_ops.patch
 0010-ASoC-qcom-add-KONKR-Pocket-FIT-WSA2-card.patch
 0011-ASoC-qcom-audioreach-use-wsa-interface-for-sm8650-wsa2.patch
@@ -110,12 +108,11 @@ shared/0204-thermal-qcom-tsens-mask-lower-threshold-irqs-across-suspend.patch
 9999-sm8250-disable-coresight-stm.patch
 0026-dt-bindings-arm-qcom-ids-Add-SoC-ID-for-CQ8725S.patch
 0027-soc-qcom-socinfo-Add-CQ8725S-SoC-ID.patch
-0033-arm64-dts-qcom-sm8750-gpu-clock-controllers.patch
-0038-arm64-dts-qcom-sm8750-add-GPU-nodes.patch
-0038a-arm64-dts-qcom-sm8750-map-A8xx-RSCC-registers.patch
+0038b-arm64-dts-qcom-sm8750-keep-the-A830-chip-id-0x44050000.patch
+0038c-arm64-dts-qcom-sm8750-poll-the-GPU-thermal-zones-while-throttling.patch
 0035-arm64-dts-qcom-sm8750-set-CPU-capacity-dmips-mhz.patch
 0037-arm64-dts-qcom-sm8750-add-CPU-thermal-cooling.patch
-0049-drm-msm-a8xx-add-adreno-830-catalog.patch
+0049c-drm-msm-a8xx-accept-the-A830-chip-id-0x44050000.patch
 0039-wifi-ath12k-add-initial-hardware-definition-for-WCN7.patch
 0040-wifi-ath12k-send-QDSS-config-when-CNSS_QDSS_CFG_MISS.patch
 0041-wifi-ath12k-disable-CNSS_QDSS_CFG_MISS_V01-for-the-W.patch
@@ -137,10 +134,10 @@ shared/0732-arm64-dts-qcom-disable-the-qce-crypto-engine.patch
 0613-ASoC-q6apm-scope-prepare-start-to-MI2S.patch
 0900-power-supply-qcom-battmgr-log-usb-adapter-type.patch
 0901-local-drm-panel-follow-the-7.3-rename-of-the-orientation-lookup.patch
-0003-soc-qcom-smp2p-Kick-after-requesting-interrupt.patch
+shared/0003-soc-qcom-smp2p-Kick-after-requesting-interrupt.patch
 shared/0004-soc-qcom-smp2p-Ensure-there-is-enough-space-for-outb.patch
-0005-soc-qcom-smp2p-Use-length-limited-strncmp-for-compar.patch
-0006-soc-qcom-smp2p-Drop-redundant-stack-copies-of-entry-.patch
+shared/0005-soc-qcom-smp2p-Use-length-limited-strncmp-for-compar.patch
+shared/0006-soc-qcom-smp2p-Drop-redundant-stack-copies-of-entry-.patch
 shared/0015-rpmsg-core-Call-announce_destroy-only-after-announce.patch
 shared/0016-rpmsg-core-Make-it-easier-to-manually-create-endpoin.patch
 shared/0017-net-qrtr-smd-Fix-race-conditions-while-opening-closi.patch
@@ -159,9 +156,6 @@ shared/0247-soc-qcom-add-ADSP-power-limits-Modern-Standby-notifier.patch
 0620-drm-msm-a6xx-hfi-irq-clears-only-the-cm3-fault.patch
 0621-drm-msm-a6xx-bound-the-gmu-wait-for-a-fault-devcoredump.patch
 0622-drm-msm-a6xx-mask-the-hfi-interrupt-before-booting-the-gmu.patch
-0533-scsi-ufs-ufs-qcom-enable-only-lane-clocks-in-lane-clock-apis.patch
-0535-scsi-ufs-core-fast-abort-unsupported-query-idns.patch
-0536-scsi-ufs-core-dynamically-disable-timestamp-on-unsupported-devices.patch
 0514a-of-property-honor-iommu-cells-in-iommu-map-devlinks.patch
 1021-wifi-ath12k-convert-scan-timeout-to-wiphy-delayed-work.patch
 0540-arm64-signal-reapply-the-ssbs-policy-on-sigreturn.patch
@@ -206,8 +200,8 @@ shared/0247-soc-qcom-add-ADSP-power-limits-Modern-Standby-notifier.patch
 9016-ASoC-qcom-q6apm-stop-the-graphs-for-system-sleep.patch
 9017-ASoC-codecs-aw88261-retry-the-start-at-prepare.patch
 9018-ASoC-codecs-aw88166-retry-the-start-at-prepare.patch
-9019-remoteproc-qcom-pas-manage-the-SM8750-SoCCP.patch
-9020-arm64-dts-qcom-sm8750-add-the-SoCCP.patch
+0556-remoteproc-qcom-pas-manage-the-sm8750-soccp.patch
+0556a-arm64-dts-qcom-sm8750-add-the-soccp.patch
 9021-arm64-dts-qcom-cq8725s-ayn-odin3-load-the-SoCCP-firmware.patch
 0563-ASoC-codecs-lpass-macro-force-runtime-suspend-across-system-sleep.patch
 0564-soundwire-qcom-force-runtime-suspend-across-system-sleep.patch

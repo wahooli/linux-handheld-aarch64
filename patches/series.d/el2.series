@@ -94,3 +94,5 @@ shared/0247-soc-qcom-add-ADSP-power-limits-Modern-Standby-notifier.patch
 0249-local-remoteproc-qcom_q6v5_pas-unbind-q6prm-before-releasing-the-GLINK-edge.patch
 0250-pmdomain-Add-support-for-system-suspend-only-states.patch
 0251-local-arm64-dts-qcom-hamoa-keep-CL5-and-SS3-out-of-runtime-idle.patch
+0252-soundwire-qcom-acknowledge-interrupts-before-handling-them.patch
+0253-soundwire-qcom-let-the-frame-generator-stop-before-gating-the-clock.patch

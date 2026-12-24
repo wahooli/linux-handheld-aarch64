@@ -61,10 +61,10 @@ Link: https://lore.kernel.org/r/20260513-gmu-sync-state-fix-v1-1-6e33e6aa9b4f@os
  1 file changed, 4 insertions(+), 2 deletions(-)
 
 diff --git a/drivers/gpu/drm/msm/adreno/a6xx_gmu.c b/drivers/gpu/drm/msm/adreno/a6xx_gmu.c
-index 1b44b9e21ad8..ec13b27feee7 100644
+index 815c05383..df642ad51 100644
 --- a/drivers/gpu/drm/msm/adreno/a6xx_gmu.c
 +++ b/drivers/gpu/drm/msm/adreno/a6xx_gmu.c
-@@ -2196,7 +2196,8 @@ int a6xx_gmu_wrapper_init(struct a6xx_gpu *a6xx_gpu, struct device_node *node)
+@@ -2350,7 +2350,8 @@ int a6xx_gmu_wrapper_init(struct a6xx_gpu *a6xx_gpu, struct device_node *node)
  		goto err_mmio;
  	}
  
@@ -74,18 +74,13 @@ index 1b44b9e21ad8..ec13b27feee7 100644
  		ret = -ENODEV;
  		goto detach_cxpd;
  	}
-@@ -2377,7 +2378,8 @@ int a6xx_gmu_init(struct a6xx_gpu *a6xx_gpu, struct device_node *node)
+@@ -2537,7 +2538,8 @@ int a6xx_gmu_init(struct a6xx_gpu *a6xx_gpu, struct device_node *node)
  		goto err_mmio;
  	}
  
--	link = device_link_add(gmu->dev, gmu->cxpd, DL_FLAG_PM_RUNTIME);
-+	link = device_link_add(gmu->dev, gmu->cxpd,
-+			       DL_FLAG_PM_RUNTIME | DL_FLAG_STATELESS);
- 	if (!link) {
+-	cx_link = device_link_add(gmu->dev, gmu->cxpd, DL_FLAG_PM_RUNTIME);
++	cx_link = device_link_add(gmu->dev, gmu->cxpd,
++				  DL_FLAG_PM_RUNTIME | DL_FLAG_STATELESS);
+ 	if (!cx_link) {
  		ret = -ENODEV;
  		goto detach_cxpd;
-
--- 
-2.51.0
-
-

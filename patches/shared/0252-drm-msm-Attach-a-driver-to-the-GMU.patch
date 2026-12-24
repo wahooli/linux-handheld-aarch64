@@ -20,17 +20,19 @@ Link: https://lore.kernel.org/r/20260513-gmu-sync-state-fix-v1-5-6e33e6aa9b4f@os
  __free(device_node), so the explicit of_node_put() goes; this tree's
  perf counter setup in that function stays.]
 ---
- drivers/gpu/drm/msm/adreno/a6xx_gmu.c      | 70 ++++++++++++++++++++++++++++--
- drivers/gpu/drm/msm/adreno/a6xx_gpu.c      | 30 +++++--------
+ drivers/gpu/drm/msm/adreno/a6xx_gmu.c      | 70 ++++++++++++++++++++++++--
+ drivers/gpu/drm/msm/adreno/a6xx_gpu.c      | 28 ++++-------
  drivers/gpu/drm/msm/adreno/a6xx_gpu.h      |  3 --
  drivers/gpu/drm/msm/adreno/adreno_device.c |  2 +
  drivers/gpu/drm/msm/adreno/adreno_gpu.h    |  3 +-
- drivers/gpu/drm/msm/msm_drv.c              | 17 ++++----
- 6 files changed, 92 insertions(+), 33 deletions(-)
+ drivers/gpu/drm/msm/msm_drv.c              | 17 ++++---
+ 6 files changed, 91 insertions(+), 32 deletions(-)
 
+diff --git a/drivers/gpu/drm/msm/adreno/a6xx_gmu.c b/drivers/gpu/drm/msm/adreno/a6xx_gmu.c
+index df642ad51..4ab9694d9 100644
 --- a/drivers/gpu/drm/msm/adreno/a6xx_gmu.c
 +++ b/drivers/gpu/drm/msm/adreno/a6xx_gmu.c
-@@ -2155,7 +2155,7 @@
+@@ -2214,7 +2214,7 @@ void a6xx_gmu_sysprof_setup(struct msm_gpu *gpu, bool force_on)
  	pm_runtime_put(&gpu->pdev->dev);
  }
  
@@ -39,7 +41,7 @@ Link: https://lore.kernel.org/r/20260513-gmu-sync-state-fix-v1-5-6e33e6aa9b4f@os
  {
  	struct adreno_gpu *adreno_gpu = &a6xx_gpu->base;
  	struct a6xx_gmu *gmu = &a6xx_gpu->gmu;
-@@ -2235,7 +2235,7 @@
+@@ -2297,7 +2297,7 @@ static void __iomem *a6xx_gmu_get_mmio(struct platform_device *pdev, resource_si
  	return ret;
  }
  
@@ -48,7 +50,7 @@ Link: https://lore.kernel.org/r/20260513-gmu-sync-state-fix-v1-5-6e33e6aa9b4f@os
  {
  	struct platform_device *pdev = of_find_device_by_node(node);
  	struct adreno_gpu *adreno_gpu = &a6xx_gpu->base;
-@@ -2305,6 +2305,8 @@
+@@ -2367,6 +2367,8 @@ int a6xx_gmu_wrapper_init(struct a6xx_gpu *a6xx_gpu, struct device_node *node)
  		goto err_mmio;
  	}
  
@@ -57,7 +59,7 @@ Link: https://lore.kernel.org/r/20260513-gmu-sync-state-fix-v1-5-6e33e6aa9b4f@os
  	gmu->initialized = true;
  
  	return 0;
-@@ -2322,7 +2324,7 @@
+@@ -2384,7 +2386,7 @@ int a6xx_gmu_wrapper_init(struct a6xx_gpu *a6xx_gpu, struct device_node *node)
  	return ret;
  }
  
@@ -66,7 +68,7 @@ Link: https://lore.kernel.org/r/20260513-gmu-sync-state-fix-v1-5-6e33e6aa9b4f@os
  {
  	struct platform_device *pdev = of_find_device_by_node(node);
  	struct adreno_gpu *adreno_gpu = &a6xx_gpu->base;
-@@ -2512,6 +2514,7 @@
+@@ -2590,6 +2592,7 @@ int a6xx_gmu_init(struct a6xx_gpu *a6xx_gpu, struct device_node *node)
  	/* Initialize RPMh */
  	a6xx_gmu_rpmh_init(gmu);
  
@@ -74,7 +76,7 @@ Link: https://lore.kernel.org/r/20260513-gmu-sync-state-fix-v1-5-6e33e6aa9b4f@os
  	gmu->initialized = true;
  
  	return 0;
-@@ -2541,3 +2544,64 @@
+@@ -2627,3 +2630,64 @@ int a6xx_gmu_init(struct a6xx_gpu *a6xx_gpu, struct device_node *node)
  
  	return ret;
  }
@@ -139,6 +141,8 @@ Link: https://lore.kernel.org/r/20260513-gmu-sync-state-fix-v1-5-6e33e6aa9b4f@os
 +{
 +	platform_driver_unregister(&adreno_gmu_driver);
 +}
+diff --git a/drivers/gpu/drm/msm/adreno/a6xx_gpu.c b/drivers/gpu/drm/msm/adreno/a6xx_gpu.c
+index 3e4afaa53..5e139c954 100644
 --- a/drivers/gpu/drm/msm/adreno/a6xx_gpu.c
 +++ b/drivers/gpu/drm/msm/adreno/a6xx_gpu.c
 @@ -11,6 +11,7 @@
@@ -149,7 +153,7 @@ Link: https://lore.kernel.org/r/20260513-gmu-sync-state-fix-v1-5-6e33e6aa9b4f@os
  #include <linux/pm_domain.h>
  #include <linux/soc/qcom/llcc-qcom.h>
  
-@@ -2323,8 +2324,6 @@
+@@ -2329,8 +2330,6 @@ static void a6xx_destroy(struct msm_gpu *gpu)
  
  	a6xx_llc_slices_destroy(a6xx_gpu);
  
@@ -158,7 +162,7 @@ Link: https://lore.kernel.org/r/20260513-gmu-sync-state-fix-v1-5-6e33e6aa9b4f@os
  	adreno_gpu_cleanup(adreno_gpu);
  
  	kfree(a6xx_gpu);
-@@ -2672,6 +2671,7 @@
+@@ -2678,6 +2677,7 @@ static struct msm_gpu *a6xx_gpu_init(struct drm_device *dev)
  	struct adreno_platform_config *config = pdev->dev.platform_data;
  	const struct adreno_info *info = config->info;
  	struct device_node *phandle;
@@ -166,7 +170,7 @@ Link: https://lore.kernel.org/r/20260513-gmu-sync-state-fix-v1-5-6e33e6aa9b4f@os
  	struct a6xx_gpu *a6xx_gpu;
  	struct adreno_gpu *adreno_gpu;
  	struct msm_gpu *gpu;
-@@ -2701,18 +2701,15 @@
+@@ -2707,18 +2707,15 @@ static struct msm_gpu *a6xx_gpu_init(struct drm_device *dev)
  		gpu->num_perfcntr_groups = a8xx_num_perfcntr_groups;
  	}
  
@@ -188,7 +192,7 @@ Link: https://lore.kernel.org/r/20260513-gmu-sync-state-fix-v1-5-6e33e6aa9b4f@os
  
  	adreno_gpu->base.hw_apriv =
  		!!(info->quirks & ADRENO_QUIRK_HAS_HW_APRIV);
-@@ -2765,15 +2762,6 @@
+@@ -2771,15 +2768,6 @@ static struct msm_gpu *a6xx_gpu_init(struct drm_device *dev)
  	if (adreno_is_a618(adreno_gpu) || adreno_is_7c3(adreno_gpu))
  		priv->gpu_clamp_to_idle = true;
  
@@ -204,7 +208,7 @@ Link: https://lore.kernel.org/r/20260513-gmu-sync-state-fix-v1-5-6e33e6aa9b4f@os
  	adreno_gpu->uche_trap_base = 0x1fffffffff000ull;
  
  	msm_mmu_set_fault_handler(to_msm_vm(gpu->vm)->mmu, gpu,
-@@ -2789,6 +2777,12 @@
+@@ -2795,6 +2783,12 @@ static struct msm_gpu *a6xx_gpu_init(struct drm_device *dev)
  	/* Set up the preemption specific bits and pieces for each ringbuffer */
  	a6xx_preempt_init(gpu);
  
@@ -217,9 +221,11 @@ Link: https://lore.kernel.org/r/20260513-gmu-sync-state-fix-v1-5-6e33e6aa9b4f@os
  	return gpu;
  }
  
+diff --git a/drivers/gpu/drm/msm/adreno/a6xx_gpu.h b/drivers/gpu/drm/msm/adreno/a6xx_gpu.h
+index 62a19e22e..de642e828 100644
 --- a/drivers/gpu/drm/msm/adreno/a6xx_gpu.h
 +++ b/drivers/gpu/drm/msm/adreno/a6xx_gpu.h
-@@ -278,9 +278,6 @@
+@@ -295,9 +295,6 @@ bool a6xx_gmu_isidle(struct a6xx_gmu *gmu);
  int a6xx_gmu_set_oob(struct a6xx_gmu *gmu, enum a6xx_gmu_oob_state state);
  void a6xx_gmu_clear_oob(struct a6xx_gmu *gmu, enum a6xx_gmu_oob_state state);
  
@@ -229,9 +235,11 @@ Link: https://lore.kernel.org/r/20260513-gmu-sync-state-fix-v1-5-6e33e6aa9b4f@os
  void a6xx_gmu_sysprof_setup(struct msm_gpu *gpu, bool force_on);
  
  void a6xx_preempt_init(struct msm_gpu *gpu);
+diff --git a/drivers/gpu/drm/msm/adreno/adreno_device.c b/drivers/gpu/drm/msm/adreno/adreno_device.c
+index a0386a235..9c1816d67 100644
 --- a/drivers/gpu/drm/msm/adreno/adreno_device.c
 +++ b/drivers/gpu/drm/msm/adreno/adreno_device.c
-@@ -427,6 +427,7 @@
+@@ -427,6 +427,7 @@ void __init adreno_register(void)
  		return;
  
  	platform_driver_register(&adreno_driver);
@@ -239,16 +247,18 @@ Link: https://lore.kernel.org/r/20260513-gmu-sync-state-fix-v1-5-6e33e6aa9b4f@os
  }
  
  void __exit adreno_unregister(void)
-@@ -434,5 +435,6 @@
+@@ -434,5 +435,6 @@ void __exit adreno_unregister(void)
  	if (skip_gpu)
  		return;
  
 +	adreno_gmu_unregister();
  	platform_driver_unregister(&adreno_driver);
  }
+diff --git a/drivers/gpu/drm/msm/adreno/adreno_gpu.h b/drivers/gpu/drm/msm/adreno/adreno_gpu.h
+index 4b2156825..3130e9b9e 100644
 --- a/drivers/gpu/drm/msm/adreno/adreno_gpu.h
 +++ b/drivers/gpu/drm/msm/adreno/adreno_gpu.h
-@@ -652,7 +652,8 @@
+@@ -678,7 +678,8 @@ int adreno_gpu_state_get(struct msm_gpu *gpu, struct msm_gpu_state *state);
  int adreno_gpu_state_put(struct msm_gpu_state *state);
  void adreno_show_object(struct drm_printer *p, void **ptr, int len,
  		bool *encoded);
@@ -258,9 +268,11 @@ Link: https://lore.kernel.org/r/20260513-gmu-sync-state-fix-v1-5-6e33e6aa9b4f@os
  /*
   * Common helper function to initialize the default address space for arm-smmu
   * attached targets
+diff --git a/drivers/gpu/drm/msm/msm_drv.c b/drivers/gpu/drm/msm/msm_drv.c
+index 40397b2d5..34fbeaeda 100644
 --- a/drivers/gpu/drm/msm/msm_drv.c
 +++ b/drivers/gpu/drm/msm/msm_drv.c
-@@ -1026,7 +1026,7 @@
+@@ -1110,7 +1110,7 @@ static const struct of_device_id msm_gpu_match[] = {
  static int add_gpu_components(struct device *dev,
  			      struct component_match **matchptr)
  {
@@ -269,8 +281,8 @@ Link: https://lore.kernel.org/r/20260513-gmu-sync-state-fix-v1-5-6e33e6aa9b4f@os
  
  	np = of_find_matching_node(NULL, msm_gpu_match);
  	if (!np)
-@@ -1035,6 +1035,11 @@
- 	if (of_device_is_available(np) && adreno_has_gpu(np))
+@@ -1119,6 +1119,11 @@ static int add_gpu_components(struct device *dev,
+ 	if (msm_gpu_node_present(np))
  		drm_of_component_match_add(dev, matchptr, component_compare_of, np);
  
 +	gmu_np = of_parse_phandle(np, "qcom,gmu", 0);
@@ -281,7 +293,7 @@ Link: https://lore.kernel.org/r/20260513-gmu-sync-state-fix-v1-5-6e33e6aa9b4f@os
  	of_node_put(np);
  
  	return 0;
-@@ -1136,13 +1141,9 @@
+@@ -1220,13 +1225,9 @@ int msm_gpu_probe(struct platform_device *pdev)
  	if (ret)
  		return ret;
  

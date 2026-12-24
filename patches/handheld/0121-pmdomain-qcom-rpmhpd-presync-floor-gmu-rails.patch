@@ -13,7 +13,7 @@ descriptors so other Qualcomm SoCs keep stock clamp behavior.]
  dropped skip_retention_level, so the dedicated descriptors no longer set it.]
 ---
 diff --git a/drivers/pmdomain/qcom/rpmhpd.c b/drivers/pmdomain/qcom/rpmhpd.c
-index 907432759..19674bb4d 100644
+index 3f50e7d5d..e9b788520 100644
 --- a/drivers/pmdomain/qcom/rpmhpd.c
 +++ b/drivers/pmdomain/qcom/rpmhpd.c
 @@ -41,6 +41,7 @@
@@ -45,7 +45,7 @@ index 907432759..19674bb4d 100644
  static struct rpmhpd gfx1 = {
  	.pd = { .name = "gfx1", },
  	.res_name = "gfx1.lvl",
-@@ -233,6 +241,12 @@ static struct rpmhpd gmxc = {
+@@ -238,6 +246,12 @@ static struct rpmhpd gmxc = {
  	.res_name = "gmxc.lvl",
  };
  
@@ -58,7 +58,7 @@ index 907432759..19674bb4d 100644
  /* Eliza RPMH powerdomains */
  static struct rpmhpd *eliza_rpmhpds[] = {
  	[RPMHPD_CX] = &cx,
-@@ -589,7 +603,7 @@ static struct rpmhpd *sm8550_rpmhpds[] = {
+@@ -613,7 +627,7 @@ static struct rpmhpd *sm8550_rpmhpds[] = {
  	[RPMHPD_CX] = &cx,
  	[RPMHPD_CX_AO] = &cx_ao,
  	[RPMHPD_EBI] = &ebi,
@@ -67,7 +67,7 @@ index 907432759..19674bb4d 100644
  	[RPMHPD_LCX] = &lcx,
  	[RPMHPD_LMX] = &lmx,
  	[RPMHPD_MMCX] = &mmcx_w_cx_parent,
-@@ -636,8 +650,8 @@ static struct rpmhpd *sm8750_rpmhpds[] = {
+@@ -660,8 +674,8 @@ static struct rpmhpd *sm8750_rpmhpds[] = {
  	[RPMHPD_CX] = &cx,
  	[RPMHPD_CX_AO] = &cx_ao,
  	[RPMHPD_EBI] = &ebi,
@@ -78,9 +78,9 @@ index 907432759..19674bb4d 100644
  	[RPMHPD_LCX] = &lcx,
  	[RPMHPD_LMX] = &lmx,
  	[RPMHPD_MX] = &mx,
-@@ -967,6 +981,10 @@ static int rpmhpd_aggregate_corner(struct rpmhpd *pd, unsigned int corner)
+@@ -1008,6 +1022,10 @@ static int rpmhpd_aggregate_corner(struct rpmhpd *pd, unsigned int corner)
  
- 	if (pd->state_synced) {
+ 	if (pd->state_synced || pd == &gfx || pd == &gmxc) {
  		to_active_sleep(pd, corner, &this_active_corner, &this_sleep_corner);
 +	} else if (pd->presync_floor) {
 +		/* Keep GMU managed rails alive but low until sync_state */

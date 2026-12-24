@@ -173,10 +173,10 @@ index a76f597b4..eb73b22ae 100644
  }
  
 diff --git a/drivers/media/platform/qcom/iris/iris_instance.h b/drivers/media/platform/qcom/iris/iris_instance.h
-index dde5d0b8a..6b735696d 100644
+index 771269e70..13b793128 100644
 --- a/drivers/media/platform/qcom/iris/iris_instance.h
 +++ b/drivers/media/platform/qcom/iris/iris_instance.h
-@@ -70,6 +70,7 @@ enum iris_fmt_type_cap {
+@@ -56,6 +56,7 @@ struct iris_hfi_session_ops;
   * @metadata_idx: index for metadata buffer
   * @codec: codec type
   * @last_buffer_dequeued: a flag to indicate that last buffer is sent by driver
@@ -184,7 +184,7 @@ index dde5d0b8a..6b735696d 100644
   * @last_buf_ns: start time of received input buffer for current one second FPS window
   * @frame_counter: input buffer counter for current one second FPS window
   * @frame_rate: frame rate of current instance
-@@ -118,6 +119,7 @@ struct iris_inst {
+@@ -104,6 +105,7 @@ struct iris_inst {
  	u32				metadata_idx;
  	u32				codec;
  	bool				last_buffer_dequeued;
@@ -193,10 +193,10 @@ index dde5d0b8a..6b735696d 100644
  	u32				frame_counter;
  	u32				frame_rate;
 diff --git a/drivers/media/platform/qcom/iris/iris_platform_common.h b/drivers/media/platform/qcom/iris/iris_platform_common.h
-index cc9d1f254..461518e03 100644
+index d4d4c6fb1..feb6a8606 100644
 --- a/drivers/media/platform/qcom/iris/iris_platform_common.h
 +++ b/drivers/media/platform/qcom/iris/iris_platform_common.h
-@@ -58,6 +58,7 @@ extern const struct iris_platform_data milos_data;
+@@ -67,6 +67,7 @@ extern const struct iris_platform_data qcm2290_data;
  extern const struct iris_platform_data qcs8300_data;
  extern const struct iris_platform_data sc7280_data;
  extern const struct iris_platform_data sm8250_data;
@@ -204,10 +204,10 @@ index cc9d1f254..461518e03 100644
  extern const struct iris_platform_data sm8550_data;
  extern const struct iris_platform_data sm8650_data;
  extern const struct iris_platform_data sm8750_data;
-@@ -324,6 +325,12 @@ struct iris_platform_data {
- 	u32 tz_cp_config_data_size;
- 	u32 num_vpp_pipe;
- 	bool no_aon;
+@@ -352,6 +353,12 @@ struct iris_platform_data {
+ 	bool no_rpmh;
+ 	u32 wd_intr_mask;
+ 	u32 icc_ib_multiplier;
 +	/*
 +	 * Gen2 firmware of SM8450's generation: RESUME takes no payload, and a
 +	 * settings change before the first frame pauses both ports even when the
@@ -218,10 +218,10 @@ index cc9d1f254..461518e03 100644
  	/* max number of macroblocks per frame supported */
  	u32 max_core_mbpf;
 diff --git a/drivers/media/platform/qcom/iris/iris_platform_vpu2.c b/drivers/media/platform/qcom/iris/iris_platform_vpu2.c
-index cfff647cf..f1acfd294 100644
+index becbe3776..c942f4f77 100644
 --- a/drivers/media/platform/qcom/iris/iris_platform_vpu2.c
 +++ b/drivers/media/platform/qcom/iris/iris_platform_vpu2.c
-@@ -35,6 +35,12 @@ static const struct iris_firmware_desc iris_vpu20_p4_gen1_desc = {
+@@ -43,6 +43,12 @@ static const struct iris_firmware_desc iris_vpu20_p4_gen1_desc = {
  	.fwname = "qcom/vpu/vpu20_p4.mbn",
  };
  
@@ -232,9 +232,9 @@ index cfff647cf..f1acfd294 100644
 +};
 +
  static const u32 iris_fmts_vpu2_dec[] = {
- 	[IRIS_FMT_H264] = V4L2_PIX_FMT_H264,
- 	[IRIS_FMT_HEVC] = V4L2_PIX_FMT_HEVC,
-@@ -62,6 +68,8 @@ static const char * const iris_clk_reset_table_vpu2[] = { "bus", "core" };
+ 	V4L2_PIX_FMT_H264,
+ 	V4L2_PIX_FMT_HEVC,
+@@ -70,6 +76,8 @@ static const char * const iris_clk_reset_table_vpu2[] = { "bus", "core" };
  
  static const char * const iris_pmdomain_table_vpu2[] = { "venus", "vcodec0" };
  
@@ -243,13 +243,13 @@ index cfff647cf..f1acfd294 100644
  static const struct tz_cp_config tz_cp_config_vpu2[] = {
  	{
  		.cp_start = 0,
-@@ -156,3 +164,33 @@ const struct iris_platform_data sm8250_data = {
+@@ -170,3 +178,33 @@ const struct iris_platform_data sm8250_data = {
  	.max_core_mbpf = NUM_MBS_8K,
  	.max_core_mbps = ((7680 * 4320) / 256) * 60,
  };
 +
 +const struct iris_platform_data sm8450_data = {
-+	.firmware_desc = &iris_vpu20_p4_gen2_desc,
++	.firmware_desc_gen2 = &iris_vpu20_p4_gen2_desc,
 +	.vpu_ops = &iris_vpu2_ops,
 +	.icc_tbl = iris_icc_info_vpu2,
 +	.icc_tbl_size = ARRAY_SIZE(iris_icc_info_vpu2),
@@ -278,7 +278,7 @@ index cfff647cf..f1acfd294 100644
 +	.max_core_mbps = ((7680 * 4320) / 256) * 60,
 +};
 diff --git a/drivers/media/platform/qcom/iris/iris_probe.c b/drivers/media/platform/qcom/iris/iris_probe.c
-index 5e5d77736..4e2048774 100644
+index 343e44c6b..001d99550 100644
 --- a/drivers/media/platform/qcom/iris/iris_probe.c
 +++ b/drivers/media/platform/qcom/iris/iris_probe.c
 @@ -438,6 +438,10 @@ static const struct of_device_id iris_dt_match[] = {

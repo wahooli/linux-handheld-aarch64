@@ -31,6 +31,8 @@ RUN pacman-key --init \
       base-devel ccache git rsync \
       bc cpio gettext kmod libelf pahole perl python tar xz zstd \
       dtc bison flex openssl inetutils \
+      # CONFIG_RUST, for 7.4's only binder driver; bindgen loads libclang from clang.
+      rust rust-src rust-bindgen clang \
  && pacman -Scc --noconfirm
 
 # makepkg refuses to run as root.

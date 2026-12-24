@@ -30,32 +30,38 @@ GDSCs really collapse (upstream's PWRSTS_OFF_ON).
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
+diff --git a/drivers/pci/controller/dwc/pcie-designware-host.c b/drivers/pci/controller/dwc/pcie-designware-host.c
+index bbb02458a..300695519 100644
+--- a/drivers/pci/controller/dwc/pcie-designware-host.c
++++ b/drivers/pci/controller/dwc/pcie-designware-host.c
+@@ -1250,8 +1250,9 @@ int dw_pcie_suspend_noirq(struct dw_pcie *pci)
+ 	 * Enter L2 if D3cold is possible, or if the platform loses RC power
+ 	 * during suspend (in which case L2 entry is required to notify
+ 	 * endpoints before power loss, regardless of D3cold support).
++	 * force_teardown: the host driver has its endpoints cope with power loss.
+ 	 */
+-	if (!d3cold && !pci->pp.suspend_poweroff)
++	if (!d3cold && !pci->pp.suspend_poweroff && !pci->pp.force_teardown)
+ 		return 0;
+ 
+ 	if (pci->pp.ops->pme_turn_off) {
+diff --git a/drivers/pci/controller/dwc/pcie-designware.h b/drivers/pci/controller/dwc/pcie-designware.h
+index 6d788aa00..6ab0f5211 100644
 --- a/drivers/pci/controller/dwc/pcie-designware.h
 +++ b/drivers/pci/controller/dwc/pcie-designware.h
-@@ -471,6 +471,7 @@
- 	bool			native_ecam;
- 	bool                    skip_l23_ready;
+@@ -472,6 +472,7 @@ struct dw_pcie_rp {
  	bool			skip_pwrctrl_off;
+ 	/* Set if the RC loses power during suspend */
+ 	bool                    suspend_poweroff;
 +	bool			force_teardown;
  };
  
  struct dw_pcie_ep_ops {
---- a/drivers/pci/controller/dwc/pcie-designware-host.c
-+++ b/drivers/pci/controller/dwc/pcie-designware-host.c
-@@ -1231,7 +1231,9 @@
- 	if (!dw_pcie_link_up(pci))
- 		goto stop_link;
- 
--	if (!pci_host_common_d3cold_possible(pci->pp.bridge, &pme_capable))
-+	/* force_teardown: the host driver has its endpoints cope with power loss. */
-+	if (!pci_host_common_d3cold_possible(pci->pp.bridge, &pme_capable) &&
-+	    !pci->pp.force_teardown)
- 		return 0;
- 
- 	if (pci->pp.ops->pme_turn_off) {
+diff --git a/drivers/pci/controller/dwc/pcie-qcom.c b/drivers/pci/controller/dwc/pcie-qcom.c
+index edd1cc962..f77382f6e 100644
 --- a/drivers/pci/controller/dwc/pcie-qcom.c
 +++ b/drivers/pci/controller/dwc/pcie-qcom.c
-@@ -2408,6 +2408,28 @@
+@@ -2484,6 +2484,28 @@ static int qcom_pcie_set_suspend_opp(struct qcom_pcie *pcie)
  	return ret;
  }
  
@@ -84,10 +90,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  static int qcom_pcie_suspend_noirq(struct device *dev)
  {
  	struct qcom_pcie *pcie;
-@@ -2417,7 +2439,11 @@
+@@ -2497,7 +2519,11 @@ static int qcom_pcie_suspend_noirq(struct device *dev)
  	if (!pcie)
  		return 0;
-
+ 
 +	pcie->pci->pp.force_teardown =
 +		(s2idle_teardown && pm_suspend_target_state == PM_SUSPEND_TO_IDLE) ||
 +		(deep_teardown && pm_suspend_target_state == PM_SUSPEND_MEM);

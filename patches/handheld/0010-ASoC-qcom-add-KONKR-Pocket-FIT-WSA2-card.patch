@@ -6,23 +6,24 @@ Give it a board-specific compatible backed by the accepted channel mapping.
 
 [handheld: rebased onto 7.3, which carries the Pocket S2 WSA2 mapping as
  ayaneo_ps2_priv_data; this card is the SM8650 match data plus that prepare hook.]
+
 diff --git a/Documentation/devicetree/bindings/sound/qcom,sm8250.yaml b/Documentation/devicetree/bindings/sound/qcom,sm8250.yaml
-index 1536fcd96..3896f092f 100644
+index dadefd41a..90e62ce7c 100644
 --- a/Documentation/devicetree/bindings/sound/qcom,sm8250.yaml
 +++ b/Documentation/devicetree/bindings/sound/qcom,sm8250.yaml
-@@ -34,6 +34,7 @@ properties:
+@@ -37,6 +37,7 @@ properties:
            - const: qcom,sm8450-sndcard
        - enum:
            - ayaneo,pocket-s2-sndcard
 +          - konkr,pocket-fit-sndcard
            - fairphone,fp4-sndcard
            - fairphone,fp5-sndcard
-           - qcom,apq8096-sndcard
+           - motorola,dubai-sndcard
 diff --git a/sound/soc/qcom/sc8280xp.c b/sound/soc/qcom/sc8280xp.c
-index 38ce41508..d33012c62 100644
+index a7808b536..89b8edab3 100644
 --- a/sound/soc/qcom/sc8280xp.c
 +++ b/sound/soc/qcom/sc8280xp.c
-@@ -596,6 +596,21 @@ static const struct qcom_snd_soc_common sm8650_priv_data = {
+@@ -789,6 +789,21 @@ static const struct qcom_snd_soc_common sm8650_priv_data = {
  			 SND_SOC_DAIFMT_I2S,
  };
  
@@ -44,9 +45,9 @@ index 38ce41508..d33012c62 100644
  static const struct qcom_snd_soc_common sm8750_priv_data = {
  	.driver_name = "sm8750",
  	.dapm_widgets = sc8280xp_dapm_widgets,
-@@ -605,6 +620,7 @@ static const struct qcom_snd_soc_common sm8750_priv_data = {
- 
+@@ -799,6 +814,7 @@ static const struct qcom_snd_soc_common sm8750_priv_data = {
  static const struct of_device_id snd_sc8280xp_dt_match[] = {
+ 	{ .compatible = "arduino,monza-sndcard", .data = &monza_priv_data },
  	{ .compatible = "ayaneo,pocket-s2-sndcard", .data = &ayaneo_ps2_priv_data },
 +	{ .compatible = "konkr,pocket-fit-sndcard", .data = &konkr_pocket_fit_priv_data },
  	{ .compatible = "qcom,eliza-sndcard", .data = &eliza_priv_data },

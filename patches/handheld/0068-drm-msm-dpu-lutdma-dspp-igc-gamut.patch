@@ -35,10 +35,10 @@ wired up.
 diff -ruN a/drivers/gpu/drm/msm/disp/dpu1/catalog/dpu_10_0_sm8650.h b/drivers/gpu/drm/msm/disp/dpu1/catalog/dpu_10_0_sm8650.h
 
 diff --git a/drivers/gpu/drm/msm/Makefile b/drivers/gpu/drm/msm/Makefile
-index 0b8f2cafe..97dbb56e4 100644
+index 1e246616f..f7c7a083c 100644
 --- a/drivers/gpu/drm/msm/Makefile
 +++ b/drivers/gpu/drm/msm/Makefile
-@@ -89,6 +89,7 @@ msm-display-$(CONFIG_DRM_MSM_DPU) += \
+@@ -91,6 +91,7 @@ msm-display-$(CONFIG_DRM_MSM_DPU) += \
  	disp/dpu1/dpu_hw_sspp.o \
  	disp/dpu1/dpu_hw_sspp_v13.o \
  	disp/dpu1/dpu_hw_dspp.o \
@@ -131,7 +131,7 @@ index 166a1bfcf..336b9759f 100644
  	.pingpong = sm8550_pp,
  	.dsc_count = ARRAY_SIZE(sm8550_dsc),
 diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
-index 39b8cae06..8f38d9296 100644
+index cab2bfe66..1f12371da 100644
 --- a/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
 +++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
 @@ -44,6 +44,13 @@
@@ -410,7 +410,7 @@ index 39b8cae06..8f38d9296 100644
  		if (dpu_use_virtual_planes)
  			rc = dpu_crtc_reassign_planes(crtc, crtc_state);
 @@ -1883,6 +2044,8 @@ static const struct drm_crtc_funcs dpu_crtc_funcs = {
- 	.reset = dpu_crtc_reset,
+ 	.atomic_create_state = dpu_crtc_create_state,
  	.atomic_duplicate_state = dpu_crtc_duplicate_state,
  	.atomic_destroy_state = dpu_crtc_destroy_state,
 +	.atomic_set_property = dpu_crtc_atomic_set_property,
@@ -477,10 +477,10 @@ index 6eaba5696..b5c916b20 100644
  
  #define to_dpu_crtc_state(x) \
 diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.c
-index 968128ad2..08876005a 100644
+index 632c608a8..6caeef3ba 100644
 --- a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.c
 +++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.c
-@@ -463,9 +463,37 @@ static const struct dpu_dspp_sub_blks sdm845_dspp_sblk = {
+@@ -463,11 +463,39 @@ static const struct dpu_dspp_sub_blks sdm845_dspp_sblk = {
  		.len = 0x40, .version = 0x10008},
  };
  
@@ -511,6 +511,8 @@ index 968128ad2..08876005a 100644
  static const struct dpu_dspp_sub_blks sm8750_dspp_sblk = {
  	.pcc = {.name = "pcc", .base = 0x1700,
  		.len = 0x90, .version = 0x60000},
+ 	.gc = {.name = "gc", .base = 0x17c0,
+ 		.len = 0x40, .version = 0x10008},
 +	.igc = {.name = "igc", .base = 0x1260,
 +		.len = 0x1c, .version = 0x50000},
 +	.gamut = {.name = "gamut", .base = 0x1000,
@@ -1337,7 +1339,7 @@ index 000000000..d52d3e968
 +
 +#endif /* _DPU_HW_REG_DMA_H */
 diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c
-index 4287a3dd1..1323e61a2 100644
+index 85b01cac2..38994bf18 100644
 --- a/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c
 +++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c
 @@ -33,6 +33,7 @@
