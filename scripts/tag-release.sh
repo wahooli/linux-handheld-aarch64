@@ -58,7 +58,9 @@ MSG
 )"
 
 # Via the Git Data API: a pushed tag on a commit main has moved past reads as a workflow edit and
-# needs the workflows permission GITHUB_TOKEN cannot have. Local runs push with git.
+# needs the workflows permission GITHUB_TOKEN cannot have. Local runs push with git. If main's move
+# itself changed .github/workflows, the API refuses too (403): tag from a local worktree at the
+# built commit with GH_TOKEN unset, so this takes the git path below.
 if command -v gh >/dev/null && [ -n "${GH_TOKEN:-${GITHUB_TOKEN:-}}" ]; then
     command -v jq >/dev/null || { echo "!! jq is required to create the tag via the API" >&2; exit 1; }
     REPO="${GITHUB_REPOSITORY:-$(gh repo view --json nameWithOwner -q .nameWithOwner)}"
