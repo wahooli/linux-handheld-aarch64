@@ -203,6 +203,7 @@ LP_NOTES=()
 CACHYOS_SIGNERS=(
     E18447AC260021D31F3FF6C4C8A2A4774B8B63C4   # Eric Naim <dnaim@cachyos.org>
     E8B9AA39F054E30E8290D492C3C4820857F654FE   # Peter Jung <admin@ptr1337.dev>
+    FA8F4EED8E0A3C02E087A18E886DC30D41BCA90F   # Peter Jung <ptr1337@cachyos.org>, signs from 7.3.9; in linux-cachyos validpgpkeys
 )
 KERNELORG_SIGNERS=(
     647F28654894E3BD457199BE38DBBDC86092693E   # Greg Kroah-Hartman <gregkh@kernel.org>

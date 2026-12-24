@@ -410,13 +410,12 @@ if [ -n "${CACHY_SCHED:-}" ]; then
     esac
     dst="patches/cachy-${cachy_patch}"
     echo "==> cachy sched  ${CACHY_SCHED}  ${DIM}(${cachy_major}/sched/${cachy_patch} @ ${CACHY_PATCHES_REF:0:12})${OFF}"
-    if [ ! -f "${dst}" ] || [ -n "${FORCE}" ]; then
-        if curl -fsSL --retry 3 -o "${dst}.part" "${CACHY_RAW}/${cachy_major}/sched/${cachy_patch}"; then
-            mv "${dst}.part" "${dst}"
-        else
-            rm -f "${dst}.part"
-            fail "upstream: no ${cachy_major}/sched/${cachy_patch} at CachyOS/kernel-patches@${CACHY_PATCHES_REF:0:12}"
-        fi
+    # Always fetched: the name does not carry CACHY_PATCHES_REF, so a kept copy can be another base's.
+    if curl -fsSL --retry 3 -o "${dst}.part" "${CACHY_RAW}/${cachy_major}/sched/${cachy_patch}"; then
+        mv "${dst}.part" "${dst}"
+    else
+        rm -f "${dst}.part" "${dst}"
+        fail "upstream: no ${cachy_major}/sched/${cachy_patch} at CachyOS/kernel-patches@${CACHY_PATCHES_REF:0:12}"
     fi
     if [ -f "${dst}" ]; then
         CACHY_SERIES+=("cachy-${cachy_patch}")

@@ -44,8 +44,10 @@ fi
 # The product is in the title so two products' failures dedupe separately.
 title="build failed: ${PRODUCT} / base ${base_short}"
 
+# The mention is the alert: poller-dispatched runs belong to github-actions[bot], so GitHub
+# emails their failure to nobody, and a bot-opened issue reaches only repo watchers.
 body="$(cat <<BODY
-${RUN_URL:-(no run url)}
+${GITHUB_REPOSITORY_OWNER:+@${GITHUB_REPOSITORY_OWNER} }${RUN_URL:-(no run url)}
 
 | input | ref |
 |---|---|
