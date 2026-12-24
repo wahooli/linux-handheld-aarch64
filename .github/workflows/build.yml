@@ -341,6 +341,12 @@ jobs:
         id: collect
         run: |
           set -euo pipefail
+          # download-artifact unpacks a lone artifact flat into artifacts/ (single-product runs):
+          # give it a product-* dir, which this loop and the tag step both iterate.
+          if [ -f artifacts/version.env ]; then
+            mkdir artifacts/product-single
+            find artifacts -mindepth 1 -maxdepth 1 ! -name product-single -exec mv -t artifacts/product-single {} +
+          fi
           mkdir -p out
           n=0
           for d in artifacts/product-*/; do
