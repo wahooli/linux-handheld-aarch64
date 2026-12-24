@@ -95,9 +95,73 @@ on and refcounted.
 
 Signed-off-by: Waltteri Hooli <1420194+wahooli@users.noreply.github.com>
 ---
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_core_perf.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_core_perf.c
+index f8eec8ead..91914a327 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_core_perf.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_core_perf.c
+@@ -11,6 +11,7 @@
+ #include <linux/sort.h>
+ #include <linux/clk.h>
+ #include <linux/bitmap.h>
++#include <linux/moduleparam.h>
+ 
+ #include "dpu_kms.h"
+ #include "dpu_trace.h"
+@@ -57,6 +58,11 @@ u64 dpu_core_perf_adjusted_mode_clk(u64 mode_clk_rate,
+  * @state: the CRTC state
+  * Return: returns aggregated BW for all planes in crtc.
+  */
++static bool dpu_perf_bw_debug;
++module_param_named(bw_debug, dpu_perf_bw_debug, bool, 0644);
++MODULE_PARM_DESC(bw_debug,
++		 "log the inputs to the DPU bandwidth calculation (debug)");
++
+ static u64 _dpu_core_perf_calc_bw(const struct dpu_perf_cfg *perf_cfg,
+ 		struct drm_crtc_state *state)
+ {
+@@ -65,8 +71,35 @@ static u64 _dpu_core_perf_calc_bw(const struct dpu_perf_cfg *perf_cfg,
+ 	u64 crtc_plane_bw = 0;
+ 	u32 bw_factor;
+ 
+-	drm_atomic_crtc_state_for_each_plane_state(plane, plane_state, state)
+-		crtc_plane_bw += to_dpu_plane_state(plane_state)->plane_fetch_bw;
++	drm_atomic_crtc_state_for_each_plane_state(plane, plane_state, state) {
++		u64 fetch_bw = to_dpu_plane_state(plane_state)->plane_fetch_bw;
++
++		crtc_plane_bw += fetch_bw;
++
++		if (dpu_perf_bw_debug)
++			pr_info_ratelimited("dpu bw: crtc=%d plane=%d fetch_bw=%llu\n",
++					    state->crtc->base.id, plane->base.id, fetch_bw);
++	}
++
++	/*
++	 * This sum has no mode-based fallback, so it is zero whenever no plane
++	 * contributes -- which is what a starved post-hibernate DPU reports
++	 * while the core clock, computed from state->adjusted_mode, still looks
++	 * correct. Log both mode sources: dpu_plane_sspp_atomic_update() feeds
++	 * _dpu_plane_calc_bw() from crtc->mode (legacy) while
++	 * _dpu_core_perf_calc_clk() uses state->adjusted_mode, so a stale
++	 * crtc->mode would zero the bandwidth and leave the clock right.
++	 */
++	if (dpu_perf_bw_debug) {
++		const struct drm_display_mode *lm = &state->crtc->mode;
++		const struct drm_display_mode *am = &state->adjusted_mode;
++
++		pr_info_ratelimited(
++			"dpu bw: crtc=%d plane_mask=0x%x sum=%llu | crtc->mode %dx%d vtot=%d vref=%d | adjusted %dx%d vtot=%d vref=%d\n",
++			state->crtc->base.id, state->plane_mask, crtc_plane_bw,
++			lm->hdisplay, lm->vdisplay, lm->vtotal, drm_mode_vrefresh(lm),
++			am->hdisplay, am->vdisplay, am->vtotal, drm_mode_vrefresh(am));
++	}
+ 
+ 	bw_factor = perf_cfg->bw_inefficiency_factor;
+ 	if (bw_factor) {
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c
+index 85b01cac2..cf0e26842 100644
 --- a/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c
 +++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c
-@@ -1497,10 +1497,157 @@
+@@ -1497,10 +1497,157 @@ static int __maybe_unused dpu_runtime_resume(struct device *dev)
  	return rc;
  }
  
@@ -255,63 +319,5 @@ Signed-off-by: Waltteri Hooli <1420194+wahooli@users.noreply.github.com>
  	.prepare = msm_kms_pm_prepare,
  	.complete = msm_kms_pm_complete,
  };
---- a/drivers/gpu/drm/msm/disp/dpu1/dpu_core_perf.c
-+++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_core_perf.c
-@@ -11,6 +11,7 @@
- #include <linux/sort.h>
- #include <linux/clk.h>
- #include <linux/bitmap.h>
-+#include <linux/moduleparam.h>
- 
- #include "dpu_kms.h"
- #include "dpu_trace.h"
-@@ -57,6 +58,11 @@
-  * @crtc: pointer to a crtc
-  * Return: returns aggregated BW for all planes in crtc.
-  */
-+static bool dpu_perf_bw_debug;
-+module_param_named(bw_debug, dpu_perf_bw_debug, bool, 0644);
-+MODULE_PARM_DESC(bw_debug,
-+		 "log the inputs to the DPU bandwidth calculation (debug)");
-+
- static u64 _dpu_core_perf_calc_bw(const struct dpu_perf_cfg *perf_cfg,
- 		struct drm_crtc *crtc)
- {
-@@ -71,6 +77,35 @@
- 			continue;
- 
- 		crtc_plane_bw += pstate->plane_fetch_bw;
-+
-+		if (dpu_perf_bw_debug)
-+			pr_info_ratelimited("dpu bw: crtc=%d plane=%d fetch_bw=%llu\n",
-+					    crtc->base.id, plane->base.id,
-+					    pstate->plane_fetch_bw);
-+	}
-+
-+	/*
-+	 * This sum has no mode-based fallback, so it is zero whenever no plane
-+	 * contributes -- which is what a starved post-hibernate DPU reports
-+	 * while the core clock, computed from state->adjusted_mode, still looks
-+	 * correct. Log both mode sources: dpu_plane_sspp_atomic_update() feeds
-+	 * _dpu_plane_calc_bw() from crtc->mode (legacy) while
-+	 * _dpu_core_perf_calc_clk() uses state->adjusted_mode, so a stale
-+	 * crtc->mode would zero the bandwidth and leave the clock right.
-+	 */
-+	if (dpu_perf_bw_debug) {
-+		const struct drm_display_mode *lm = &crtc->mode;
-+		const struct drm_display_mode *am =
-+			crtc->state ? &crtc->state->adjusted_mode : NULL;
-+
-+		pr_info_ratelimited(
-+			"dpu bw: crtc=%d plane_mask=0x%x sum=%llu | crtc->mode %dx%d vtot=%d vref=%d | adjusted %dx%d vtot=%d vref=%d\n",
-+			crtc->base.id,
-+			crtc->state ? crtc->state->plane_mask : 0,
-+			crtc_plane_bw,
-+			lm->hdisplay, lm->vdisplay, lm->vtotal, drm_mode_vrefresh(lm),
-+			am ? am->hdisplay : -1, am ? am->vdisplay : -1,
-+			am ? am->vtotal : -1, am ? drm_mode_vrefresh(am) : -1);
- 	}
- 
- 	bw_factor = perf_cfg->bw_inefficiency_factor;
 -- 
 2.51.0

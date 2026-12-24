@@ -95,11 +95,13 @@ state the device is in, and the vote is taken by the next ordinary runtime
 resume -- off the notifier, and on a path that already tolerates failure.
 
 ---
+diff --git a/drivers/pinctrl/qcom/pinctrl-lpass-lpi.c b/drivers/pinctrl/qcom/pinctrl-lpass-lpi.c
+index 042b31b99..da7b7f4db 100644
 --- a/drivers/pinctrl/qcom/pinctrl-lpass-lpi.c
 +++ b/drivers/pinctrl/qcom/pinctrl-lpass-lpi.c
-@@ -37,6 +37,10 @@
- 	struct mutex lock;
- 	DECLARE_BITMAP(ever_gpio, MAX_NR_GPIO);
+@@ -40,6 +40,10 @@ struct lpi_pinctrl {
+ 	/* Pins in gpio-reserved-ranges, possibly protected by the firmware */
+ 	DECLARE_BITMAP(reserved, MAX_NR_GPIO);
  	const struct lpi_pinctrl_variant_data *data;
 +	/* See lpi_pinctrl_clk_notify() */
 +	struct notifier_block clk_nb;
@@ -108,7 +110,7 @@ resume -- off the notifier, and on a path that already tolerates failure.
  };
  
  static void __iomem *lpi_gpio_reg(struct lpi_pinctrl *state,
-@@ -496,6 +500,193 @@
+@@ -554,6 +558,193 @@ static int lpi_build_pin_desc_groups(struct lpi_pinctrl *pctrl)
  	return ret;
  }
  
@@ -302,7 +304,7 @@ resume -- off the notifier, and on a path that already tolerates failure.
  int lpi_pinctrl_probe(struct platform_device *pdev)
  {
  	const struct lpi_pinctrl_variant_data *data;
-@@ -539,6 +730,8 @@
+@@ -601,6 +792,8 @@ int lpi_pinctrl_probe(struct platform_device *pdev)
  	if (ret < 0 && ret != -ENODEV)
  		return ret;
  
@@ -311,7 +313,7 @@ resume -- off the notifier, and on a path that already tolerates failure.
  	pm_runtime_set_autosuspend_delay(dev, 100);
  	pm_runtime_use_autosuspend(dev);
  	ret = devm_pm_runtime_enable(dev);
-@@ -578,6 +771,14 @@
+@@ -640,6 +833,14 @@ int lpi_pinctrl_probe(struct platform_device *pdev)
  		goto err_pinctrl;
  	}
  

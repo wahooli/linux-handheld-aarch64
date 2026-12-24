@@ -44,7 +44,7 @@ Intended use: diff the files across a hibernate.
   diff -u /tmp/cache.good /tmp/cache.bad
 
 diff --git a/drivers/soc/qcom/rpmh-internal.h b/drivers/soc/qcom/rpmh-internal.h
-index e3cf1beff..d1b235052 100644
+index 39441a25a..cf58910af 100644
 --- a/drivers/soc/qcom/rpmh-internal.h
 +++ b/drivers/soc/qcom/rpmh-internal.h
 @@ -77,6 +77,23 @@ struct rpmh_request {
@@ -72,18 +72,18 @@ index e3cf1beff..d1b235052 100644
  	struct list_head cache;
  	spinlock_t cache_lock;
 diff --git a/drivers/soc/qcom/rpmh-rsc.c b/drivers/soc/qcom/rpmh-rsc.c
-index 66928ca40..6f68e0ef3 100644
+index 02b74c510..e60263dad 100644
 --- a/drivers/soc/qcom/rpmh-rsc.c
 +++ b/drivers/soc/qcom/rpmh-rsc.c
-@@ -8,6 +8,7 @@
- 
+@@ -9,6 +9,7 @@
  #include <linux/atomic.h>
+ #include <linux/bitfield.h>
  #include <linux/cpu_pm.h>
 +#include <linux/debugfs.h>
  #include <linux/delay.h>
  #include <linux/interrupt.h>
  #include <linux/io.h>
-@@ -1041,6 +1042,88 @@ static int rpmh_probe_tcs_config(struct platform_device *pdev, struct rsc_drv *d
+@@ -1058,6 +1059,88 @@ static int rpmh_probe_tcs_config(struct platform_device *pdev, struct rsc_drv *d
  	return 0;
  }
  
@@ -172,7 +172,7 @@ index 66928ca40..6f68e0ef3 100644
  static int rpmh_rsc_probe(struct platform_device *pdev)
  {
  	struct device_node *dn = pdev->dev.of_node;
-@@ -1143,6 +1226,8 @@ static int rpmh_rsc_probe(struct platform_device *pdev)
+@@ -1160,6 +1243,8 @@ static int rpmh_rsc_probe(struct platform_device *pdev)
  	dev_set_drvdata(&pdev->dev, drv);
  	drv->dev = &pdev->dev;
  
@@ -182,7 +182,7 @@ index 66928ca40..6f68e0ef3 100644
  }
  
 diff --git a/drivers/soc/qcom/rpmh.c b/drivers/soc/qcom/rpmh.c
-index ca37da3dc..ee60ab2b6 100644
+index 360242a31..ec1d3df5c 100644
 --- a/drivers/soc/qcom/rpmh.c
 +++ b/drivers/soc/qcom/rpmh.c
 @@ -48,13 +48,6 @@
@@ -197,5 +197,5 @@ index ca37da3dc..ee60ab2b6 100644
 -};
 -
  /**
-  * struct batch_cache_req - An entry in our batch catch
+  * struct batch_cache_req - An entry in our batch cache
   *

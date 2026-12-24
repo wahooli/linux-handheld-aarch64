@@ -21,9 +21,11 @@ upstream commit to 7.2 with exactly this handling folded in; this is that
 handling alone, on 7.3's version of the code.
 
 ---
+diff --git a/drivers/tty/serial/qcom_geni_serial.c b/drivers/tty/serial/qcom_geni_serial.c
+index c345094f8..d56a61749 100644
 --- a/drivers/tty/serial/qcom_geni_serial.c
 +++ b/drivers/tty/serial/qcom_geni_serial.c
-@@ -2129,7 +2129,12 @@
+@@ -2129,7 +2129,12 @@ static int qcom_geni_serial_suspend(struct device *dev)
  	if (!console_suspend_enabled && uart_console(uport))
  		return 0;
  
@@ -37,7 +39,7 @@ handling alone, on 7.3's version of the code.
  }
  
  static int qcom_geni_serial_resume(struct device *dev)
-@@ -2141,8 +2146,11 @@
+@@ -2141,8 +2146,11 @@ static int qcom_geni_serial_resume(struct device *dev)
  
  	if (console_suspend_enabled || !uart_console(uport)) {
  		ret = pm_runtime_force_resume(dev);
@@ -49,4 +51,4 @@ handling alone, on 7.3's version of the code.
 +		}
  	}
  
- 	ret = uart_resume_port(private_data->drv, uport);
+ 	if (console_suspend_enabled && uart_console(uport)) {

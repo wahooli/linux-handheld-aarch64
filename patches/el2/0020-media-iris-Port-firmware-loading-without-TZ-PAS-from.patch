@@ -44,13 +44,13 @@ Signed-off-by: Stephan Gerhold <stephan.gerhold@linaro.org>
 
 ---
 diff --git a/drivers/media/platform/qcom/iris/iris_core.h b/drivers/media/platform/qcom/iris/iris_core.h
-index 24da60448..b878da43f 100644
+index 3e4cf652b..8d7994a94 100644
 --- a/drivers/media/platform/qcom/iris/iris_core.h
 +++ b/drivers/media/platform/qcom/iris/iris_core.h
-@@ -123,6 +123,12 @@ struct iris_core {
- 	/* encoder and decoder have overlapping caps, so two different arrays are required */
+@@ -129,6 +129,12 @@ struct iris_core {
  	struct platform_inst_fw_cap		inst_fw_caps_dec[INST_FW_CAP_MAX];
  	struct platform_inst_fw_cap		inst_fw_caps_enc[INST_FW_CAP_MAX];
+ 	struct dma_iova_state			*iova_state;
 +	bool					use_tz;
 +	struct video_firmware {
 +		struct platform_device		*pdev;
@@ -61,7 +61,7 @@ index 24da60448..b878da43f 100644
  
  int iris_core_init(struct iris_core *core);
 diff --git a/drivers/media/platform/qcom/iris/iris_firmware.c b/drivers/media/platform/qcom/iris/iris_firmware.c
-index 21cdf1c39..6550a9bff 100644
+index 21f57d37d..eb8e2fe6e 100644
 --- a/drivers/media/platform/qcom/iris/iris_firmware.c
 +++ b/drivers/media/platform/qcom/iris/iris_firmware.c
 @@ -6,7 +6,9 @@
@@ -74,10 +74,12 @@ index 21cdf1c39..6550a9bff 100644
  #include <linux/of_reserved_mem.h>
  #include <linux/soc/qcom/mdt_loader.h>
  
-@@ -17,6 +19,45 @@
+@@ -15,6 +17,47 @@
  
- #define MAX_FIRMWARE_NAME_SIZE	128
+ #define IRIS_PAS_ID				9
  
++#define MAX_FIRMWARE_NAME_SIZE	128
++
 +#define WRAPPER_TZ_BASE_OFFS		0x000C0000
 +
 +#define WRAPPER_TZ_XTSS_SW_RESET	(WRAPPER_TZ_BASE_OFFS + 0x1000)
@@ -120,9 +122,9 @@ index 21cdf1c39..6550a9bff 100644
  /* Detect Gen2 firmware by scanning the blob for:
   *   QC_IMAGE_VERSION_STRING=<version>
   * and then checking:
-@@ -145,10 +186,29 @@ static int iris_load_fw_to_memory(struct iris_core *core)
- 		goto err_release_fw;
- 	}
+@@ -209,13 +252,32 @@ static int iris_load_fw_to_memory(struct iris_core *core)
+ 
+ 	memset(mem_virt, 0, res_size);
  
 -	ret = qcom_mdt_load(dev, firmware, fw_name,
 -			    IRIS_PAS_ID, mem_virt, mem_phys, res_size, NULL);
@@ -132,6 +134,9 @@ index 21cdf1c39..6550a9bff 100644
 +	else
 +		ret = qcom_mdt_load_no_init(dev, firmware, fw_name,
 +					    mem_virt, mem_phys, res_size, NULL);
+ 
+ 	if (!ret)
+ 		iris_detect_firmware(core, fw_name, mem_virt, res_size, desc);
  
 +	/* Unmap memory on our side before we give firmware access to it */
  	memunmap(mem_virt);
@@ -152,7 +157,7 @@ index 21cdf1c39..6550a9bff 100644
  err_release_fw:
  	release_firmware(firmware);
  
-@@ -166,23 +226,27 @@ int iris_fw_load(struct iris_core *core)
+@@ -233,23 +295,27 @@ int iris_fw_load(struct iris_core *core)
  		return ret;
  	}
  
@@ -195,7 +200,7 @@ index 21cdf1c39..6550a9bff 100644
  	}
  
  	return 0;
-@@ -190,10 +254,98 @@ int iris_fw_load(struct iris_core *core)
+@@ -257,10 +323,98 @@ int iris_fw_load(struct iris_core *core)
  
  int iris_fw_unload(struct iris_core *core)
  {
@@ -309,7 +314,7 @@ index e833ecd34..1a077a587 100644
 +
  #endif
 diff --git a/drivers/media/platform/qcom/iris/iris_probe.c b/drivers/media/platform/qcom/iris/iris_probe.c
-index e4acf4a74..fc139a179 100644
+index 343e44c6b..21db622f2 100644
 --- a/drivers/media/platform/qcom/iris/iris_probe.c
 +++ b/drivers/media/platform/qcom/iris/iris_probe.c
 @@ -14,6 +14,7 @@
@@ -320,16 +325,16 @@ index e4acf4a74..fc139a179 100644
  #include "iris_vidc.h"
  
  static int iris_init_icc(struct iris_core *core)
-@@ -207,6 +208,8 @@ static void iris_remove(struct platform_device *pdev)
+@@ -262,6 +263,8 @@ static void iris_remove(struct platform_device *pdev)
  
- 	v4l2_device_unregister(&core->v4l2_dev);
+ 	iris_unreserve_iova_region(core->dev, core->iova_state);
  
 +	iris_fw_deinit(core);
 +
  	mutex_destroy(&core->lock);
  }
  
-@@ -269,6 +272,10 @@ static int iris_probe(struct platform_device *pdev)
+@@ -324,6 +327,10 @@ static int iris_probe(struct platform_device *pdev)
  	if (ret)
  		return ret;
  
@@ -337,6 +342,6 @@ index e4acf4a74..fc139a179 100644
 +	if (ret)
 +		return ret;
 +
- 	ret = v4l2_device_register(dev, &core->v4l2_dev);
+ 	ret = iris_reserve_iova_region(dev, &core->iova_state, IRIS_NP_RESERVE_IOVA_START,
+ 				       IRIS_NP_RESERVE_IOVA_SIZE);
  	if (ret)
- 		return ret;

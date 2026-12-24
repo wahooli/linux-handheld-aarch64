@@ -18,10 +18,10 @@ Signed-off-by: Stephan Gerhold <stephan.gerhold@linaro.org>
  1 file changed, 3 insertions(+), 3 deletions(-)
 
 diff --git a/drivers/soc/qcom/smp2p.c b/drivers/soc/qcom/smp2p.c
-index af0ceeaf6..e2df6042f 100644
+index 027c588ee..1e1b9bfac 100644
 --- a/drivers/soc/qcom/smp2p.c
 +++ b/drivers/soc/qcom/smp2p.c
-@@ -713,9 +713,6 @@ static int qcom_smp2p_probe(struct platform_device *pdev)
+@@ -707,9 +707,6 @@ static int qcom_smp2p_probe(struct platform_device *pdev)
  	/* Check inbound entries in the case of early boot processor */
  	qcom_smp2p_start_in(smp2p);
  
@@ -31,9 +31,9 @@ index af0ceeaf6..e2df6042f 100644
  	ret = devm_request_threaded_irq(&pdev->dev, irq,
  					NULL, qcom_smp2p_intr,
  					IRQF_ONESHOT,
-@@ -725,6 +722,9 @@ static int qcom_smp2p_probe(struct platform_device *pdev)
+@@ -717,6 +714,9 @@ static int qcom_smp2p_probe(struct platform_device *pdev)
+ 	if (ret)
  		goto unwind_interfaces;
- 	}
  
 +	/* Kick the outgoing edge after allocating entries */
 +	qcom_smp2p_kick(smp2p);

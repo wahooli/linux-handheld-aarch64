@@ -38,7 +38,7 @@ vote on top. .restore runs only on the hibernation restore path, never for
 s2idle. Only the x1e80100 NoC driver is wired to the shared icc pm ops here.
 ---
 diff --git a/drivers/clk/qcom/clk-rpmh.c b/drivers/clk/qcom/clk-rpmh.c
-index a224a94ae..558a99fd5 100644
+index 68640e590..97f101bf8 100644
 --- a/drivers/clk/qcom/clk-rpmh.c
 +++ b/drivers/clk/qcom/clk-rpmh.c
 @@ -249,13 +249,13 @@ static const struct clk_ops clk_rpmh_ops = {
@@ -73,7 +73,7 @@ index a224a94ae..558a99fd5 100644
  	mutex_unlock(&rpmh_clk_lock);
  
  	return ret;
-@@ -1126,11 +1135,57 @@ static const struct of_device_id clk_rpmh_match_table[] = {
+@@ -1170,11 +1179,57 @@ static const struct of_device_id clk_rpmh_match_table[] = {
  };
  MODULE_DEVICE_TABLE(of, clk_rpmh_match_table);
  
@@ -132,10 +132,10 @@ index a224a94ae..558a99fd5 100644
  };
  
 diff --git a/drivers/interconnect/qcom/icc-rpmh.c b/drivers/interconnect/qcom/icc-rpmh.c
-index 3b445acef..3a88091d7 100644
+index 73977f4f8..c1cf451f8 100644
 --- a/drivers/interconnect/qcom/icc-rpmh.c
 +++ b/drivers/interconnect/qcom/icc-rpmh.c
-@@ -371,5 +371,29 @@ void qcom_icc_rpmh_remove(struct platform_device *pdev)
+@@ -432,5 +432,29 @@ void qcom_icc_rpmh_remove(struct platform_device *pdev)
  }
  EXPORT_SYMBOL_GPL(qcom_icc_rpmh_remove);
  
@@ -189,10 +189,10 @@ index 2ba2823c7..f74c72ef0 100644
  };
  
 diff --git a/drivers/pmdomain/qcom/rpmhpd.c b/drivers/pmdomain/qcom/rpmhpd.c
-index 907432759..43d2db6e5 100644
+index 3f50e7d5d..190414cc5 100644
 --- a/drivers/pmdomain/qcom/rpmhpd.c
 +++ b/drivers/pmdomain/qcom/rpmhpd.c
-@@ -1220,12 +1220,55 @@ static void rpmhpd_sync_state(struct device *dev)
+@@ -1260,12 +1260,55 @@ static void rpmhpd_sync_state(struct device *dev)
  	mutex_unlock(&rpmhpd_lock);
  }
  
@@ -249,7 +249,7 @@ index 907432759..43d2db6e5 100644
  	.probe = rpmhpd_probe,
  };
 diff --git a/drivers/regulator/qcom-rpmh-regulator.c b/drivers/regulator/qcom-rpmh-regulator.c
-index 25c14de3c..b07aa8694 100644
+index 08e39499b..9f4af0432 100644
 --- a/drivers/regulator/qcom-rpmh-regulator.c
 +++ b/drivers/regulator/qcom-rpmh-regulator.c
 @@ -163,6 +163,8 @@ struct rpmh_vreg_hw_data {
@@ -269,7 +269,7 @@ index 25c14de3c..b07aa8694 100644
  
  	dev_dbg(dev, "%pOFn regulator registered for RPMh resource %s @ 0x%05X\n",
  		node, rpmh_resource_name, vreg->addr);
-@@ -1934,6 +1937,7 @@ static int rpmh_regulator_probe(struct platform_device *pdev)
+@@ -1937,6 +1940,7 @@ static int rpmh_regulator_probe(struct platform_device *pdev)
  {
  	struct device *dev = &pdev->dev;
  	const struct rpmh_vreg_init_data *vreg_data;
@@ -277,7 +277,7 @@ index 25c14de3c..b07aa8694 100644
  	struct rpmh_vreg *vreg;
  	const char *pmic_id;
  	int ret;
-@@ -1948,6 +1952,12 @@ static int rpmh_regulator_probe(struct platform_device *pdev)
+@@ -1951,6 +1955,12 @@ static int rpmh_regulator_probe(struct platform_device *pdev)
  		return ret;
  	}
  
@@ -288,9 +288,9 @@ index 25c14de3c..b07aa8694 100644
 +	platform_set_drvdata(pdev, vregs);
 +
  	for_each_available_child_of_node_scoped(dev->of_node, node) {
- 		vreg = devm_kzalloc(dev, sizeof(*vreg), GFP_KERNEL);
+ 		vreg = devm_kzalloc_obj(dev, *vreg);
  		if (!vreg)
-@@ -1963,11 +1973,63 @@ static int rpmh_regulator_probe(struct platform_device *pdev)
+@@ -1966,11 +1976,63 @@ static int rpmh_regulator_probe(struct platform_device *pdev)
  			dev_err(dev, "failed to read initial mode for %s\n",
  					vreg->rdesc.name);
  
@@ -354,7 +354,7 @@ index 25c14de3c..b07aa8694 100644
  static const struct of_device_id __maybe_unused rpmh_regulator_match_table[] = {
  	{
  		.compatible = "qcom,pm8005-rpmh-regulators",
-@@ -2134,6 +2196,7 @@ static struct platform_driver rpmh_regulator_driver = {
+@@ -2137,6 +2199,7 @@ static struct platform_driver rpmh_regulator_driver = {
  		.name = "qcom-rpmh-regulator",
  		.probe_type = PROBE_PREFER_ASYNCHRONOUS,
  		.of_match_table	= of_match_ptr(rpmh_regulator_match_table),

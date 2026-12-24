@@ -15,7 +15,7 @@ Signed-off-by: Stephan Gerhold <stephan.gerhold@linaro.org>
  1 file changed, 3 insertions(+), 7 deletions(-)
 
 diff --git a/drivers/soc/qcom/smp2p.c b/drivers/soc/qcom/smp2p.c
-index 1c0b16b8a..4f313879c 100644
+index e0024ddf9..d77f82256 100644
 --- a/drivers/soc/qcom/smp2p.c
 +++ b/drivers/soc/qcom/smp2p.c
 @@ -78,7 +78,7 @@ struct smp2p_smem_item {
@@ -42,10 +42,10 @@ index 1c0b16b8a..4f313879c 100644
 -			memcpy(buf, in->entries[i].name, sizeof(buf));
 -			if (!strncmp(buf, entry->name, SMP2P_MAX_ENTRY_NAME)) {
 +			if (!strncmp(in->entries[i].name, entry->name, SMP2P_MAX_ENTRY_NAME)) {
- 				entry->value = &in->entries[i].value;
+ 				entry->value = (u32 __iomem *)&in->entries[i].value;
  				break;
  			}
-@@ -521,14 +519,12 @@ static int qcom_smp2p_outbound_entry(struct qcom_smp2p *smp2p,
+@@ -515,14 +513,12 @@ static int qcom_smp2p_outbound_entry(struct qcom_smp2p *smp2p,
  				     struct device_node *node)
  {
  	struct smp2p_smem_item *out = smp2p->out;
@@ -60,4 +60,4 @@ index 1c0b16b8a..4f313879c 100644
 +	strscpy(out->entries[out->valid_entries].name, entry->name, SMP2P_MAX_ENTRY_NAME);
  
  	/* Make the logical entry reference the physical value */
- 	entry->value = &out->entries[out->valid_entries].value;
+ 	entry->value = (u32 __iomem *)&out->entries[out->valid_entries].value;

@@ -26,45 +26,41 @@ Register the regmap before the clocks. -EOPNOTSUPP (no MFD_SYSCON) is silent;
 anything else, -EEXIST above all, is worth a warning because it means a clocked
 syscon already exists and the XO is pinned again.
 
---- a/drivers/clk/qcom/tcsrcc-x1e80100.c
-+++ b/drivers/clk/qcom/tcsrcc-x1e80100.c
-@@ -5,6 +5,7 @@
-  */
- 
- #include <linux/clk-provider.h>
+Rebased onto cachyos-7.4.0-2: 7.4 moved this driver onto the shared
+qcom_clk_ref_probe(), which now creates the regmap, so the registration lives
+there (clk-ref.c) and covers glymur's TCSR as well.
+
+diff --git a/drivers/clk/qcom/clk-ref.c b/drivers/clk/qcom/clk-ref.c
+index 91113743e..39a6e1273 100644
+--- a/drivers/clk/qcom/clk-ref.c
++++ b/drivers/clk/qcom/clk-ref.c
+@@ -8,6 +8,7 @@
+ #include <linux/delay.h>
+ #include <linux/err.h>
+ #include <linux/export.h>
 +#include <linux/mfd/syscon.h>
- #include <linux/module.h>
  #include <linux/platform_device.h>
  #include <linux/regmap.h>
-@@ -261,7 +262,30 @@
+ #include <linux/regulator/consumer.h>
+@@ -188,6 +189,21 @@ int qcom_clk_ref_probe(struct platform_device *pdev,
+ 	if (IS_ERR(regmap))
+ 		return PTR_ERR(regmap);
  
- static int tcsr_cc_x1e80100_probe(struct platform_device *pdev)
- {
--	return qcom_cc_probe(pdev, &tcsr_cc_x1e80100_desc);
-+	struct regmap *regmap;
-+	int ret;
-+
-+	regmap = qcom_cc_map(pdev, &tcsr_cc_x1e80100_desc);
-+	if (IS_ERR(regmap))
-+		return PTR_ERR(regmap);
-+
 +	/*
-+	 * The node is also a syscon (pcie6a_phy's qcom,4ln-config-sel points
-+	 * at it). Left to itself, of_syscon_register() takes the node's first
-+	 * clock -- RPMH_CXO_CLK, the parent of the clkref gates, not a bus
++	 * A TCSR node is often a syscon too (x1e's pcie6a_phy qcom,4ln-config-sel
++	 * points at it). Left to itself, of_syscon_register() takes the node's
++	 * first clock -- RPMH_CXO_CLK, the parent of the clkref gates, not a bus
 +	 * clock -- and clk_prepare()s it for the life of the regmap. clk-rpmh
 +	 * votes on prepare, so the APSS then demands the XO on in every RPMh
 +	 * set, including sleep, and AOSS deep sleep is impossible. Hand syscon
 +	 * this regmap instead; the TCSR needs no clock to be accessed. The
 +	 * PHYs consume our clocks, so fw_devlink probes us first.
 +	 */
-+	ret = of_syscon_register_regmap(pdev->dev.of_node, regmap);
++	ret = of_syscon_register_regmap(dev->of_node, regmap);
 +	if (ret && ret != -EOPNOTSUPP)
-+		dev_warn(&pdev->dev,
-+			 "syscon regmap not registered (%d): a clocked syscon may pin the XO\n",
++		dev_warn(dev, "syscon regmap not registered (%d): a clocked syscon may pin the XO\n",
 +			 ret);
 +
-+	return qcom_cc_really_probe(&pdev->dev, &tcsr_cc_x1e80100_desc, regmap);
- }
- 
- static struct platform_driver tcsr_cc_x1e80100_driver = {
+ 	provider = devm_kzalloc_flex(dev, *provider, refs, num_clk_refs);
+ 	if (!provider)
+ 		return -ENOMEM;

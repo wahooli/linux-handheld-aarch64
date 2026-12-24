@@ -44,6 +44,8 @@ a supplier that is bound or unbinding rather than one mid-probe. Waiting until
 probe has returned lets the consumers bind on the first try.
 
 ---
+diff --git a/sound/soc/qcom/qdsp6/q6dsp-lpass-clocks.c b/sound/soc/qcom/qdsp6/q6dsp-lpass-clocks.c
+index c3628f90f..81cc17377 100644
 --- a/sound/soc/qcom/qdsp6/q6dsp-lpass-clocks.c
 +++ b/sound/soc/qcom/qdsp6/q6dsp-lpass-clocks.c
 @@ -7,6 +7,7 @@
@@ -54,7 +56,7 @@ probe has returned lets the consumers bind on the first try.
  #include <linux/of.h>
  #include <linux/slab.h>
  #include <dt-bindings/sound/qcom,q6dsp-lpass-ports.h>
-@@ -29,6 +30,7 @@
+@@ -29,6 +30,7 @@ struct q6dsp_clk {
  
  struct q6dsp_cc {
  	struct device *dev;
@@ -62,7 +64,7 @@ probe has returned lets the consumers bind on the first try.
  	struct q6dsp_clk *clks[Q6DSP_MAX_CLK_ID];
  	const struct q6dsp_clk_desc *desc;
  };
-@@ -126,6 +128,90 @@
+@@ -126,6 +128,90 @@ static struct clk_hw *q6dsp_of_clk_hw_get(struct of_phandle_args *clkspec,
  	return ERR_PTR(-ENOENT);
  }
  
@@ -153,10 +155,15 @@ probe has returned lets the consumers bind on the first try.
  int q6dsp_clock_dev_probe(struct platform_device *pdev)
  {
  	struct q6dsp_cc *cc;
-@@ -180,6 +266,13 @@
+@@ -180,6 +266,17 @@ int q6dsp_clock_dev_probe(struct platform_device *pdev)
+ 			return ret;
+ 	}
  
- 	dev_set_drvdata(dev, cc);
- 
+-	return devm_of_clk_add_hw_provider(dev, q6dsp_of_clk_hw_get, cc);
++	ret = devm_of_clk_add_hw_provider(dev, q6dsp_of_clk_hw_get, cc);
++	if (ret)
++		return ret;
++
 +	INIT_WORK(&cc->attach_work, q6dsp_clock_attach_work);
 +	ret = devm_add_action_or_reset(dev, q6dsp_clock_cancel_attach, cc);
 +	if (ret)
@@ -164,6 +171,6 @@ probe has returned lets the consumers bind on the first try.
 +
 +	schedule_work(&cc->attach_work);
 +
- 	return 0;
++	return 0;
  }
  EXPORT_SYMBOL_GPL(q6dsp_clock_dev_probe);

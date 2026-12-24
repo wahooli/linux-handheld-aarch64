@@ -67,17 +67,19 @@ one hibernate cycle into the boot: 2400 mW before, 1640 mW after driving the
 pads back by hand with an unbind/bind. Clean-boot baseline on the same machine
 is 1140-1240 mW.
 
+diff --git a/drivers/usb/typec/mux/ps883x.c b/drivers/usb/typec/mux/ps883x.c
+index 66072a08d..6f5125063 100644
 --- a/drivers/usb/typec/mux/ps883x.c
 +++ b/drivers/usb/typec/mux/ps883x.c
-@@ -12,6 +12,7 @@
- #include <linux/kernel.h>
+@@ -14,6 +14,7 @@
  #include <linux/module.h>
  #include <linux/mutex.h>
+ #include <linux/of.h>
 +#include <linux/pm.h>
  #include <linux/regmap.h>
  #include <linux/regulator/consumer.h>
  #include <linux/usb/pd.h>
-@@ -501,16 +502,62 @@
+@@ -549,16 +550,62 @@ static void ps883x_retimer_remove(struct i2c_client *client)
  	typec_retimer_unregister(retimer->retimer);
  	typec_switch_unregister(retimer->sw);
  
@@ -143,7 +145,7 @@ is 1140-1240 mW.
  static const struct of_device_id ps883x_retimer_of_table[] = {
  	{ .compatible = "parade,ps8830" },
  	{ }
-@@ -521,6 +568,7 @@
+@@ -569,6 +616,7 @@ static struct i2c_driver ps883x_retimer_driver = {
  	.driver = {
  		.name = "ps883x_retimer",
  		.of_match_table = ps883x_retimer_of_table,

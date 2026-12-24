@@ -15,7 +15,7 @@ Signed-off-by: Stephan Gerhold <stephan.gerhold@linaro.org>
  1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/drivers/soc/qcom/smp2p.c b/drivers/soc/qcom/smp2p.c
-index a0562663b..1c0b16b8a 100644
+index ab789398c..e0024ddf9 100644
 --- a/drivers/soc/qcom/smp2p.c
 +++ b/drivers/soc/qcom/smp2p.c
 @@ -301,7 +301,7 @@ static void qcom_smp2p_notify_in(struct qcom_smp2p *smp2p)
@@ -24,6 +24,6 @@ index a0562663b..1c0b16b8a 100644
  			memcpy(buf, in->entries[i].name, sizeof(buf));
 -			if (!strcmp(buf, entry->name)) {
 +			if (!strncmp(buf, entry->name, SMP2P_MAX_ENTRY_NAME)) {
- 				entry->value = &in->entries[i].value;
+ 				entry->value = (u32 __iomem *)&in->entries[i].value;
  				break;
  			}

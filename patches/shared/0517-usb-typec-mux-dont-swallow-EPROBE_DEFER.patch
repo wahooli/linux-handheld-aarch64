@@ -16,23 +16,16 @@ handheld resolver substitutes this local copy in armada's series order.
 
 Signed-off-by: Anze <aanzdev@gmail.com>
 ---
+diff --git a/drivers/usb/typec/mux.c b/drivers/usb/typec/mux.c
+index 57149f537..88e7826f4 100644
 --- a/drivers/usb/typec/mux.c
 +++ b/drivers/usb/typec/mux.c
-@@ -81,7 +81,7 @@
-  */
- struct typec_switch *fwnode_typec_switch_get(struct fwnode_handle *fwnode)
- {
--	struct typec_switch_dev *sw_devs[TYPEC_MUX_MAX_DEVS];
-+	struct typec_switch_dev *sw_devs[TYPEC_MUX_MAX_DEVS] = {};
- 	struct typec_switch *sw;
- 	int count;
- 	int err;
-@@ -319,7 +319,7 @@
+@@ -319,7 +319,7 @@ static void *typec_mux_match(const struct fwnode_handle *fwnode,
   */
  struct typec_mux *fwnode_typec_mux_get(struct fwnode_handle *fwnode)
  {
 -	struct typec_mux_dev *mux_devs[TYPEC_MUX_MAX_DEVS];
-+	struct typec_mux_dev *mux_devs[TYPEC_MUX_MAX_DEVS] = {};
++	struct typec_mux_dev *mux_devs[TYPEC_MUX_MAX_DEVS] = { };
  	struct typec_mux *mux;
  	int count;
  	int err;

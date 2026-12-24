@@ -30,28 +30,20 @@ effective from the next suspend, so one build gives both A/B arms. The module
 parameter carries an explicit "pmdomain." prefix because the file's
 KBUILD_MODNAME is "core".
 
---- a/include/linux/pm_domain.h
-+++ b/include/linux/pm_domain.h
-@@ -292,6 +292,7 @@
- 	unsigned int performance_state;
- 	unsigned int default_pstate;
- 	unsigned int rpm_pstate;
-+	unsigned int sys_pstate;
- 	unsigned int opp_token;
- 	bool hw_mode;
- 	bool rpm_always_on;
+diff --git a/drivers/pmdomain/core.c b/drivers/pmdomain/core.c
+index 2f6963fa3..b04f0f111 100644
 --- a/drivers/pmdomain/core.c
 +++ b/drivers/pmdomain/core.c
-@@ -23,6 +23,7 @@
+@@ -25,6 +25,7 @@
  #include <linux/export.h>
  #include <linux/cpu.h>
  #include <linux/debugfs.h>
 +#include <linux/moduleparam.h>
  
- /* Provides a unique ID for each genpd device */
- static DEFINE_IDA(genpd_ida);
-@@ -276,6 +277,25 @@
- 	smp_mb__after_atomic();
+ #include <trace/events/ipi.h>
+ #include "core.h"
+@@ -327,6 +328,25 @@ int genpd_for_each_child(struct generic_pm_domain *genpd,
+ 	return 0;
  }
  
 +/*
@@ -76,7 +68,7 @@ KBUILD_MODNAME is "core".
  #ifdef CONFIG_DEBUG_FS
  static struct dentry *genpd_debugfs_dir;
  
-@@ -1542,6 +1562,7 @@
+@@ -1656,6 +1676,7 @@ static int genpd_finish_suspend(struct device *dev,
  				int (*suspend_noirq)(struct device *dev),
  				int (*resume_noirq)(struct device *dev))
  {
@@ -84,7 +76,7 @@ KBUILD_MODNAME is "core".
  	struct generic_pm_domain *genpd;
  	int ret = 0;
  
-@@ -1567,6 +1588,8 @@
+@@ -1681,6 +1702,8 @@ static int genpd_finish_suspend(struct device *dev,
  	}
  
  	genpd_lock(genpd);
@@ -93,7 +85,7 @@ KBUILD_MODNAME is "core".
  	genpd->suspended_count++;
  	genpd_sync_power_off(genpd, true, 0);
  	genpd_unlock(genpd);
-@@ -1600,6 +1623,7 @@
+@@ -1714,6 +1737,7 @@ static int genpd_suspend_noirq(struct device *dev)
  static int genpd_finish_resume(struct device *dev,
  			       int (*resume_noirq)(struct device *dev))
  {
@@ -101,7 +93,7 @@ KBUILD_MODNAME is "core".
  	struct generic_pm_domain *genpd;
  	int ret;
  
-@@ -1614,6 +1638,8 @@
+@@ -1728,6 +1752,8 @@ static int genpd_finish_resume(struct device *dev,
  		return resume_noirq(dev);
  
  	genpd_lock(genpd);
@@ -110,7 +102,7 @@ KBUILD_MODNAME is "core".
  	genpd_sync_power_on(genpd, true, 0);
  	genpd->suspended_count--;
  	genpd_unlock(genpd);
-@@ -4144,6 +4170,8 @@
+@@ -4271,6 +4297,8 @@ static int __init genpd_debug_init(void)
  
  	debugfs_create_file("pm_genpd_summary", S_IRUGO, genpd_debugfs_dir,
  			    NULL, &summary_fops);
@@ -119,3 +111,15 @@ KBUILD_MODNAME is "core".
  
  	list_for_each_entry(genpd, &gpd_list, gpd_list_node)
  		genpd_debug_add(genpd);
+diff --git a/include/linux/pm_domain.h b/include/linux/pm_domain.h
+index 14e0e346c..4a02b2d58 100644
+--- a/include/linux/pm_domain.h
++++ b/include/linux/pm_domain.h
+@@ -301,6 +301,7 @@ struct generic_pm_domain_data {
+ 	unsigned int performance_state;
+ 	unsigned int default_pstate;
+ 	unsigned int rpm_pstate;
++	unsigned int sys_pstate;
+ 	unsigned int opp_token;
+ 	bool hw_mode;
+ 	bool rpm_always_on;

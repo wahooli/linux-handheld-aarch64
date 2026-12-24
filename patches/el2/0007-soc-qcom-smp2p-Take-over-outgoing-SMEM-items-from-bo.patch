@@ -28,11 +28,11 @@ already exist. Read the initial incoming state and take over the SSR state.
 
 Signed-off-by: Stephan Gerhold <stephan.gerhold@linaro.org>
 ---
- drivers/soc/qcom/smp2p.c | 92 ++++++++++++++++++++++++++++++----------
+ drivers/soc/qcom/smp2p.c | 92 +++++++++++++++++++++++++++++++++-----------
  1 file changed, 69 insertions(+), 23 deletions(-)
 
 diff --git a/drivers/soc/qcom/smp2p.c b/drivers/soc/qcom/smp2p.c
-index 4f313879c..a06ac9f90 100644
+index d77f82256..ee7ea30e9 100644
 --- a/drivers/soc/qcom/smp2p.c
 +++ b/drivers/soc/qcom/smp2p.c
 @@ -215,8 +215,6 @@ static void qcom_smp2p_do_ssr_ack(struct qcom_smp2p *smp2p)
@@ -108,7 +108,7 @@ index 4f313879c..a06ac9f90 100644
  
  out:
  	return IRQ_HANDLED;
-@@ -519,17 +528,24 @@ static int qcom_smp2p_outbound_entry(struct qcom_smp2p *smp2p,
+@@ -513,17 +522,24 @@ static int qcom_smp2p_outbound_entry(struct qcom_smp2p *smp2p,
  				     struct device_node *node)
  {
  	struct smp2p_smem_item *out = smp2p->out;
@@ -129,18 +129,18 @@ index 4f313879c..a06ac9f90 100644
 +			return -ENOMEM;
  
 -	/* Make the logical entry reference the physical value */
--	entry->value = &out->entries[out->valid_entries].value;
+-	entry->value = (u32 __iomem *)&out->entries[out->valid_entries].value;
 +		strscpy(out->entries[i].name, entry->name, SMP2P_MAX_ENTRY_NAME);
 +		out->valid_entries++;
 +	}
  
 -	out->valid_entries++;
 +	/* Make the logical entry reference the physical value */
-+	entry->value = &out->entries[i].value;
++	entry->value = (u32 __iomem *)&out->entries[i].value;
  
  	entry->state = qcom_smem_state_register(node, &smp2p_state_ops, entry);
  	if (IS_ERR(entry->state)) {
-@@ -559,6 +575,29 @@ static int qcom_smp2p_alloc_outbound_item(struct qcom_smp2p *smp2p)
+@@ -553,6 +569,29 @@ static int qcom_smp2p_alloc_outbound_item(struct qcom_smp2p *smp2p)
  		return PTR_ERR(out);
  	}
  
@@ -170,7 +170,7 @@ index 4f313879c..a06ac9f90 100644
  	memset(out, 0, sizeof(*out));
  	out->magic = SMP2P_MAGIC;
  	out->local_pid = smp2p->local_pid;
-@@ -585,8 +624,6 @@ static int qcom_smp2p_alloc_outbound_item(struct qcom_smp2p *smp2p)
+@@ -579,8 +618,6 @@ static int qcom_smp2p_alloc_outbound_item(struct qcom_smp2p *smp2p)
  
  	qcom_smp2p_kick(smp2p);
  
@@ -179,7 +179,7 @@ index 4f313879c..a06ac9f90 100644
  	return 0;
  }
  
-@@ -626,6 +663,7 @@ static int smp2p_parse_ipc(struct qcom_smp2p *smp2p)
+@@ -620,6 +657,7 @@ static int smp2p_parse_ipc(struct qcom_smp2p *smp2p)
  
  static int qcom_smp2p_probe(struct platform_device *pdev)
  {
@@ -187,7 +187,7 @@ index 4f313879c..a06ac9f90 100644
  	struct smp2p_entry *entry;
  	struct qcom_smp2p *smp2p;
  	const char *key;
-@@ -676,6 +714,10 @@ static int qcom_smp2p_probe(struct platform_device *pdev)
+@@ -670,6 +708,10 @@ static int qcom_smp2p_probe(struct platform_device *pdev)
  			return ret;
  	}
  
@@ -198,7 +198,7 @@ index 4f313879c..a06ac9f90 100644
  	ret = qcom_smp2p_alloc_outbound_item(smp2p);
  	if (ret < 0)
  		goto release_mbox;
-@@ -712,6 +754,10 @@ static int qcom_smp2p_probe(struct platform_device *pdev)
+@@ -706,6 +748,10 @@ static int qcom_smp2p_probe(struct platform_device *pdev)
  	/* Check inbound entries in the case of early boot processor */
  	qcom_smp2p_start_in(smp2p);
  

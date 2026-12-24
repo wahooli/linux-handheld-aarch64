@@ -9,13 +9,19 @@ USB_TYPE is read.
 Log the raw pair at info level when it changes. A failed adapter-type
 query is rate-limited and does not fail the existing USB_TYPE read.
 
+Rebased onto cachyos-7.3.10-1: upstream now reports USB_ADAP_TYPE as the
+power supply's USB type, so the side query is USB_TYPE (the protocol type)
+and the logged pair is unchanged.
+
 ---
  drivers/power/supply/qcom_battmgr.c | 26 ++++++++++++++++++++++++++
  1 file changed, 26 insertions(+)
 
+diff --git a/drivers/power/supply/qcom_battmgr.c b/drivers/power/supply/qcom_battmgr.c
+index cfe67c30f..20ec06bfc 100644
 --- a/drivers/power/supply/qcom_battmgr.c
 +++ b/drivers/power/supply/qcom_battmgr.c
-@@ -291,12 +291,16 @@
+@@ -292,12 +292,16 @@ struct qcom_battmgr_ac {
  
  struct qcom_battmgr_usb {
  	bool online;
@@ -26,13 +32,13 @@ query is rate-limited and does not fail the existing USB_TYPE read.
  	unsigned int current_max;
  	unsigned int current_limit;
  	unsigned int usb_type;
-+	unsigned int adapter_type;
-+	unsigned int reported_usb_type;
++	unsigned int protocol_type;
++	unsigned int reported_protocol_type;
 +	unsigned int reported_adapter_type;
  };
  
  struct qcom_battmgr_wireless {
-@@ -981,6 +985,7 @@
+@@ -986,6 +990,7 @@ static int qcom_battmgr_usb_sm8350_update(struct qcom_battmgr *battmgr,
  					  enum power_supply_property psp)
  {
  	unsigned int prop;
@@ -40,38 +46,38 @@ query is rate-limited and does not fail the existing USB_TYPE read.
  	int ret;
  
  	if (psp >= ARRAY_SIZE(sm8350_usb_prop_map))
-@@ -990,6 +995,24 @@
+@@ -995,6 +1000,24 @@ static int qcom_battmgr_usb_sm8350_update(struct qcom_battmgr *battmgr,
  
  	mutex_lock(&battmgr->lock);
  	ret = qcom_battmgr_request_property(battmgr, BATTMGR_USB_PROPERTY_GET, prop, 0);
 +	if (!ret && psp == POWER_SUPPLY_PROP_USB_TYPE) {
 +		adapter_ret = qcom_battmgr_request_property(battmgr,
-+						       BATTMGR_USB_PROPERTY_GET,
-+						       USB_ADAP_TYPE, 0);
++							    BATTMGR_USB_PROPERTY_GET,
++							    USB_TYPE, 0);
 +		if (adapter_ret) {
 +			dev_warn_ratelimited(battmgr->dev,
-+					     "failed to read USB adapter type: %d\n",
++					     "failed to read USB protocol type: %d\n",
 +					     adapter_ret);
 +		} else if (!battmgr->usb.type_pair_reported ||
-+			   battmgr->usb.usb_type != battmgr->usb.reported_usb_type ||
-+			   battmgr->usb.adapter_type != battmgr->usb.reported_adapter_type) {
++			   battmgr->usb.protocol_type != battmgr->usb.reported_protocol_type ||
++			   battmgr->usb.usb_type != battmgr->usb.reported_adapter_type) {
 +			dev_info(battmgr->dev, "USB protocol type %u, adapter type %u\n",
-+				 battmgr->usb.usb_type, battmgr->usb.adapter_type);
-+			battmgr->usb.reported_usb_type = battmgr->usb.usb_type;
-+			battmgr->usb.reported_adapter_type = battmgr->usb.adapter_type;
++				 battmgr->usb.protocol_type, battmgr->usb.usb_type);
++			battmgr->usb.reported_protocol_type = battmgr->usb.protocol_type;
++			battmgr->usb.reported_adapter_type = battmgr->usb.usb_type;
 +			battmgr->usb.type_pair_reported = true;
 +		}
 +	}
  	mutex_unlock(&battmgr->lock);
  
  	return ret;
-@@ -1512,6 +1535,9 @@
- 		case USB_INPUT_CURR_LIMIT:
- 			battmgr->usb.current_limit = le32_to_cpu(resp->intval.value);
- 			break;
-+		case USB_ADAP_TYPE:
-+			battmgr->usb.adapter_type = le32_to_cpu(resp->intval.value);
-+			break;
- 		case USB_TYPE:
+@@ -1549,6 +1572,9 @@ static void qcom_battmgr_sm8350_callback(struct qcom_battmgr *battmgr,
+ 		case USB_ADAP_TYPE:
  			battmgr->usb.usb_type = le32_to_cpu(resp->intval.value);
+ 			break;
++		case USB_TYPE:
++			battmgr->usb.protocol_type = le32_to_cpu(resp->intval.value);
++			break;
+ 		default:
+ 			dev_warn(battmgr->dev, "unknown property %#x\n", property);
  			break;

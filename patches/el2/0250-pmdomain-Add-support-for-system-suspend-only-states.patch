@@ -1,0 +1,57 @@
+From: Maulik Shah <maulik.shah@oss.qualcomm.com>
+Subject: [PATCH] pmdomain: Add support for system-suspend-only states
+
+Some domain idle states need system-wide coordination and must not be
+picked by regular CPU idle, while staying valid for s2idle. Add a per-state
+system_state flag, set it from the "system-state" DT property, and make the
+genpd governor skip such states in runtime idle. The system suspend path is
+unchanged, so s2idle can still select them.
+
+Link: https://lore.kernel.org/linux-arm-msm/20261005-s2idle_state-v1-2-3c402c66f388@oss.qualcomm.com/
+Assisted-by: Codex:GPT-6
+Acked-by: Kevin Hilman <khilman@baylibre.com>
+Signed-off-by: Maulik Shah <maulik.shah@oss.qualcomm.com>
+---
+--- a/drivers/pmdomain/core.c
++++ b/drivers/pmdomain/core.c
+@@ -3733,6 +3733,8 @@
+ 	if (!err)
+ 		genpd_state->residency_ns = 1000LL * residency;
+ 
++	genpd_state->system_state = of_property_read_bool(state_node, "system-state");
++
+ 	err = of_property_read_string(state_node, "idle-state-name",
+ 				      &genpd_state->name);
+ 	if (err)
+--- a/drivers/pmdomain/governor.c
++++ b/drivers/pmdomain/governor.c
+@@ -185,6 +185,9 @@
+ 	s64 min_off_time_ns;
+ 	s64 off_on_time_ns;
+ 
++	if (genpd->states[state].system_state)
++		return false;
++
+ 	off_on_time_ns = genpd->states[state].power_off_latency_ns +
+ 		genpd->states[state].power_on_latency_ns;
+ 
+@@ -407,6 +410,9 @@
+ 	 */
+ 	i = genpd->state_idx;
+ 	do {
++		if (genpd->states[i].system_state)
++			continue;
++
+ 		if ((idle_duration_ns >= (genpd->states[i].residency_ns +
+ 		    genpd->states[i].power_off_latency_ns)) &&
+ 		    (global_constraint >= (genpd->states[i].power_on_latency_ns +
+--- a/include/linux/pm_domain.h
++++ b/include/linux/pm_domain.h
+@@ -188,6 +188,7 @@
+ 	s64 power_off_latency_ns;
+ 	s64 power_on_latency_ns;
+ 	s64 residency_ns;
++	bool system_state;
+ 	u64 usage;
+ 	u64 rejected;
+ 	u64 above;

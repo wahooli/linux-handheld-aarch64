@@ -32,18 +32,11 @@ timeout, so q6apm_is_adsp_ready() stops reading a negative errno as ready,
 and undo g_apm and the populated children when probe fails.
 
 ---
---- a/include/linux/soc/qcom/apr.h
-+++ b/include/linux/soc/qcom/apr.h
-@@ -193,5 +193,6 @@
- void gpr_free_port(gpr_port_t *port);
- int gpr_send_port_pkt(gpr_port_t *port, const struct gpr_pkt *pkt);
- int gpr_send_pkt(gpr_device_t *gdev, const struct gpr_pkt *pkt);
-+void gpr_set_service_callback(gpr_device_t *gdev, gpr_port_cb callback);
- 
- #endif /* __QCOM_APR_H_ */
+diff --git a/drivers/soc/qcom/apr.c b/drivers/soc/qcom/apr.c
+index 028e57bfa..819abc365 100644
 --- a/drivers/soc/qcom/apr.c
 +++ b/drivers/soc/qcom/apr.c
-@@ -259,10 +259,37 @@
+@@ -259,10 +259,37 @@ static int apr_do_rx_callback(struct packet_router *apr, struct apr_rx_buf *abuf
  	return 0;
  }
  
@@ -81,7 +74,7 @@ and undo g_apm and the populated children when probe fails.
  	struct gpr_resp_pkt resp;
  	struct gpr_hdr *hdr;
  	unsigned long flags;
-@@ -306,8 +333,9 @@
+@@ -306,8 +333,9 @@ static int gpr_do_rx_callback(struct packet_router *gpr, struct apr_rx_buf *abuf
  		return -EINVAL;
  	}
  
@@ -93,7 +86,7 @@ and undo g_apm and the populated children when probe fails.
  
  	return 0;
  }
-@@ -368,8 +396,13 @@
+@@ -345,8 +373,13 @@ static int apr_device_probe(struct device *dev)
  	int ret;
  
  	ret = adrv->probe(adev);
@@ -109,18 +102,31 @@ and undo g_apm and the populated children when probe fails.
  
  	return ret;
  }
+diff --git a/include/linux/soc/qcom/apr.h b/include/linux/soc/qcom/apr.h
+index 2e4231092..901607589 100644
+--- a/include/linux/soc/qcom/apr.h
++++ b/include/linux/soc/qcom/apr.h
+@@ -193,5 +193,6 @@ gpr_port_t *gpr_alloc_port(gpr_device_t *gdev, struct device *dev,
+ void gpr_free_port(gpr_port_t *port);
+ int gpr_send_port_pkt(gpr_port_t *port, const struct gpr_pkt *pkt);
+ int gpr_send_pkt(gpr_device_t *gdev, const struct gpr_pkt *pkt);
++void gpr_set_service_callback(gpr_device_t *gdev, gpr_port_cb callback);
+ 
+ #endif /* __QCOM_APR_H_ */
+diff --git a/sound/soc/qcom/qdsp6/q6apm.c b/sound/soc/qcom/qdsp6/q6apm.c
+index 4cb597d73..26b0a5a6e 100644
 --- a/sound/soc/qcom/qdsp6/q6apm.c
 +++ b/sound/soc/qcom/qdsp6/q6apm.c
-@@ -29,6 +29,8 @@
+@@ -29,6 +29,8 @@ struct apm_graph_mgmt_cmd {
  
  static struct q6apm *g_apm;
  
 +static int apm_callback(const struct gpr_resp_pkt *data, void *priv, int op);
 +
- int q6apm_send_cmd_sync(struct q6apm *apm, const struct gpr_pkt *pkt,
+ int q6apm_send_cmd_sync(struct q6apm *apm, struct gpr_pkt *pkt,
  			uint32_t rsp_opcode)
  {
-@@ -142,12 +144,16 @@
+@@ -144,12 +146,16 @@ static void q6apm_put_audioreach_graph(struct kref *ref)
  
  static int q6apm_get_apm_state(struct q6apm *apm)
  {
@@ -138,7 +144,7 @@ and undo g_apm and the populated children when probe fails.
  
  	return apm->state;
  }
-@@ -155,7 +161,7 @@
+@@ -157,7 +163,7 @@ static int q6apm_get_apm_state(struct q6apm *apm)
  bool q6apm_is_adsp_ready(void)
  {
  	if (g_apm)
@@ -147,10 +153,11 @@ and undo g_apm and the populated children when probe fails.
  
  	return false;
  }
-@@ -875,19 +881,44 @@
- 
+@@ -904,19 +910,45 @@ static int apm_probe(gpr_device_t *gdev)
  	idr_init(&apm->modules_idr);
  
+ 	dev_set_drvdata(dev, apm);
++
 +	/*
 +	 * Publish the response callback before the first command. The APR bus
 +	 * would only do it once this probe returns, and by then it is too
@@ -194,8 +201,8 @@ and undo g_apm and the populated children when probe fails.
  
  	return ret;
  }
-@@ -896,6 +927,7 @@
- {
+@@ -926,6 +958,7 @@ static void apm_remove(gpr_device_t *gdev)
+ 	g_apm = NULL;
  	of_platform_depopulate(&gdev->dev);
  	snd_soc_unregister_component(&gdev->dev);
 +	g_apm = NULL;

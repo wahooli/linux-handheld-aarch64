@@ -88,19 +88,19 @@ image; that is the design. A same-boot test_resume does not reset the peer
 and is not covered.
 ---
 diff --git a/drivers/remoteproc/qcom_q6v5_pas.c b/drivers/remoteproc/qcom_q6v5_pas.c
-index cb621b429..94169ffd7 100644
+index 76060b563..9064d40b7 100644
 --- a/drivers/remoteproc/qcom_q6v5_pas.c
 +++ b/drivers/remoteproc/qcom_q6v5_pas.c
-@@ -25,6 +25,7 @@
+@@ -26,6 +26,7 @@
  #include <linux/firmware/qcom/qcom_scm.h>
  #include <linux/regulator/consumer.h>
  #include <linux/remoteproc.h>
 +#include <linux/rpmsg/qcom_glink.h>
  #include <linux/soc/qcom/mdt_loader.h>
+ #include <linux/soc/qcom/qmi_tmd.h>
  #include <linux/soc/qcom/smem.h>
- #include <linux/soc/qcom/smem_state.h>
-@@ -127,6 +128,10 @@ struct qcom_pas {
- 
+@@ -149,6 +150,10 @@ struct qcom_pas {
+ 	struct qmi_tmd_client *tmd_inst;
  	struct notifier_block pm_notifier;
  	bool hibernate_restart;
 +	bool hibernate_glink_frozen;
@@ -110,7 +110,7 @@ index cb621b429..94169ffd7 100644
  };
  
  static void qcom_pas_segment_dump(struct rproc *rproc,
-@@ -809,6 +814,25 @@ module_param_named(hibernate_restart, qcom_pas_hibernate_restart, bool, 0644);
+@@ -893,6 +898,25 @@ module_param_named(hibernate_restart, qcom_pas_hibernate_restart, bool, 0644);
  MODULE_PARM_DESC(hibernate_restart,
  		 "Stop the remote processor before the hibernation image is taken and boot it again on restore (default: y)");
  
@@ -136,7 +136,7 @@ index cb621b429..94169ffd7 100644
  /*
   * Hibernation: take the remote processor down before the image is written and
   * boot it again afterwards.
-@@ -859,6 +883,179 @@ static bool qcom_pas_boot_dsp_is_live(struct qcom_pas *pas)
+@@ -943,6 +967,179 @@ static bool qcom_pas_boot_dsp_is_live(struct qcom_pas *pas)
  	return ready && !stop && !fatal;
  }
  
@@ -316,7 +316,7 @@ index cb621b429..94169ffd7 100644
  static int qcom_pas_pm_notify(struct notifier_block *nb, unsigned long action,
  			      void *data)
  {
-@@ -867,6 +1064,31 @@ static int qcom_pas_pm_notify(struct notifier_block *nb, unsigned long action,
+@@ -951,6 +1148,31 @@ static int qcom_pas_pm_notify(struct notifier_block *nb, unsigned long action,
  	struct rproc *rproc = pas->rproc;
  	int ret;
  
@@ -348,15 +348,15 @@ index cb621b429..94169ffd7 100644
  	if (!qcom_pas_hibernate_restart)
  		return NOTIFY_DONE;
  
-@@ -1121,6 +1343,7 @@ static int qcom_pas_probe(struct platform_device *pdev)
+@@ -1219,6 +1441,7 @@ static int qcom_pas_probe(struct platform_device *pdev)
  	if (ret)
- 		goto remove_ssr_sysmon;
+ 		goto remove_setup_tmd;
  
 +	INIT_WORK(&pas->hibernate_glink_work, qcom_pas_glink_restore_work);
  	pas->pm_notifier.notifier_call = qcom_pas_pm_notify;
  	ret = register_pm_notifier(&pas->pm_notifier);
  	if (ret)
-@@ -1162,6 +1385,7 @@ static void qcom_pas_remove(struct platform_device *pdev)
+@@ -1264,6 +1487,7 @@ static void qcom_pas_remove(struct platform_device *pdev)
  		return;
  
  	unregister_pm_notifier(&pas->pm_notifier);
@@ -364,7 +364,7 @@ index cb621b429..94169ffd7 100644
  
  	if (pas->bam_dmux)
  		of_platform_device_destroy(&pas->bam_dmux->dev, NULL);
-@@ -2118,9 +2342,31 @@ static struct platform_driver qcom_pas_driver = {
+@@ -2284,9 +2508,31 @@ static struct platform_driver qcom_pas_driver = {
  	.driver = {
  		.name = "qcom_q6v5_pas",
  		.of_match_table = qcom_pas_of_match,
@@ -398,7 +398,7 @@ index cb621b429..94169ffd7 100644
  MODULE_DESCRIPTION("Qualcomm Peripheral Authentication Service remoteproc driver");
  MODULE_LICENSE("GPL v2");
 diff --git a/drivers/rpmsg/qcom_glink_native.c b/drivers/rpmsg/qcom_glink_native.c
-index 3f7952983..0fd0e4b90 100644
+index 6de239bfb..516e5b915 100644
 --- a/drivers/rpmsg/qcom_glink_native.c
 +++ b/drivers/rpmsg/qcom_glink_native.c
 @@ -100,6 +100,7 @@ struct glink_core_rx_intent {
@@ -535,7 +535,7 @@ index 8dbec24de..d1a4b3b4d 100644
  void qcom_glink_native_rx(struct qcom_glink *glink);
  
 diff --git a/drivers/rpmsg/qcom_glink_smem.c b/drivers/rpmsg/qcom_glink_smem.c
-index 35bb03e67..88f74ecda 100644
+index a35f41cb2..8b967ce66 100644
 --- a/drivers/rpmsg/qcom_glink_smem.c
 +++ b/drivers/rpmsg/qcom_glink_smem.c
 @@ -39,6 +39,7 @@ struct qcom_glink_smem {

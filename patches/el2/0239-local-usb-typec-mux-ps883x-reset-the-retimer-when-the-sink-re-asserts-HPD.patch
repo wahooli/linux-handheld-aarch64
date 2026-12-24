@@ -23,18 +23,20 @@ so the first HPD after plug-in and repeated IRQ_HPD events do not reset it.
 Skip it when the port also carries USB 3 (pin assignment D), which the
 reset would drop.
 
+diff --git a/drivers/usb/typec/mux/ps883x.c b/drivers/usb/typec/mux/ps883x.c
+index e0ad2e2c5..9bfdefac8 100644
 --- a/drivers/usb/typec/mux/ps883x.c
 +++ b/drivers/usb/typec/mux/ps883x.c
-@@ -63,6 +63,8 @@
- 
+@@ -82,6 +82,8 @@ struct ps883x_retimer {
  	enum typec_orientation orientation;
  	bool in_reset;
+ 	bool disable_usb4;
 +	bool dp_hpd;		/* sink HPD level at the last DP event */
 +	bool dp_hpd_dropped;	/* went low after having been high */
  };
  
- static int ps883x_enable_vregs(struct ps883x_retimer *retimer)
-@@ -198,6 +200,7 @@
+ static bool ps883x_should_disable_usb4(void)
+@@ -238,6 +240,7 @@ static int ps883x_configure(struct ps883x_retimer *retimer, int cfg0,
  
  static int ps883x_set(struct ps883x_retimer *retimer, struct typec_retimer_state *state)
  {
@@ -42,7 +44,7 @@ reset would drop.
  	struct typec_thunderbolt_data *tb_data;
  	const struct enter_usb_data *eudo_data;
  	int cfg0 = CONN_STATUS_0_CONNECTION_PRESENT;
-@@ -211,6 +214,7 @@
+@@ -251,6 +254,7 @@ static int ps883x_set(struct ps883x_retimer *retimer, struct typec_retimer_state
  	if (state->alt) {
  		switch (state->alt->svid) {
  		case USB_TYPEC_DP_SID:
@@ -50,7 +52,7 @@ reset would drop.
  			cfg1 |= CONN_STATUS_1_DP_CONNECTED |
  				CONN_STATUS_1_DP_HPD_LEVEL;
  
-@@ -272,6 +276,33 @@
+@@ -316,6 +320,33 @@ static int ps883x_set(struct ps883x_retimer *retimer, struct typec_retimer_state
  		}
  	}
  

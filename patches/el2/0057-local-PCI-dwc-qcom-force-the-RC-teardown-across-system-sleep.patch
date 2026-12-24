@@ -80,48 +80,47 @@ Measured, same boot, 15 min each, single variable: 1086 mW with the RCs kept up,
 593 mW with them down. Default on, unlike the hibernate knob. The parameter
 stays writable so the A/B can be repeated without a rebuild.
 ---
- .../pci/controller/dwc/pcie-designware-host.c    |  9 ++-
+ .../pci/controller/dwc/pcie-designware-host.c    |  7 +-
  drivers/pci/controller/dwc/pcie-designware.h     |  1 +
  drivers/pci/controller/dwc/pcie-qcom.c           | 71 ++++++++++++++++++++
- 3 files changed, 80 insertions(+), 1 deletion(-)
+ 3 files changed, 78 insertions(+), 1 deletion(-)
 
 diff --git a/drivers/pci/controller/dwc/pcie-designware-host.c b/drivers/pci/controller/dwc/pcie-designware-host.c
-index 06722259d..f803850af 100644
+index bbb02458a..771d9895d 100644
 --- a/drivers/pci/controller/dwc/pcie-designware-host.c
 +++ b/drivers/pci/controller/dwc/pcie-designware-host.c
-@@ -1229,7 +1229,14 @@ int dw_pcie_suspend_noirq(struct dw_pcie *pci)
- 	if (!dw_pcie_link_up(pci))
- 		goto stop_link;
- 
--	if (!pci_host_common_d3cold_possible(pci->pp.bridge, &pme_capable))
-+	/*
+@@ -1250,8 +1250,13 @@ int dw_pcie_suspend_noirq(struct dw_pcie *pci)
+ 	 * Enter L2 if D3cold is possible, or if the platform loses RC power
+ 	 * during suspend (in which case L2 entry is required to notify
+ 	 * endpoints before power loss, regardless of D3cold support).
++	 *
 +	 * hib_force_teardown: tear the RC down even when the endpoint cannot do
 +	 * D3cold. Only the hibernate freeze/quiesce sets it. Leaving a
 +	 * driverless RC running here is what hands a warm controller across the
 +	 * resume jump, and re-initialising that warm state is what fails.
-+	 */
-+	if (!pci_host_common_d3cold_possible(pci->pp.bridge, &pme_capable) &&
-+	    !pci->pp.hib_force_teardown)
+ 	 */
+-	if (!d3cold && !pci->pp.suspend_poweroff)
++	if (!d3cold && !pci->pp.suspend_poweroff && !pci->pp.hib_force_teardown)
  		return 0;
  
  	if (pci->pp.ops->pme_turn_off) {
 diff --git a/drivers/pci/controller/dwc/pcie-designware.h b/drivers/pci/controller/dwc/pcie-designware.h
-index 1d2139474..7cb2a7f31 100644
+index 6d788aa00..5b693ea46 100644
 --- a/drivers/pci/controller/dwc/pcie-designware.h
 +++ b/drivers/pci/controller/dwc/pcie-designware.h
-@@ -471,6 +471,7 @@ struct dw_pcie_rp {
- 	bool			native_ecam;
- 	bool                    skip_l23_ready;
+@@ -472,6 +472,7 @@ struct dw_pcie_rp {
  	bool			skip_pwrctrl_off;
+ 	/* Set if the RC loses power during suspend */
+ 	bool                    suspend_poweroff;
 +	bool			hib_force_teardown;
  };
  
  struct dw_pcie_ep_ops {
 diff --git a/drivers/pci/controller/dwc/pcie-qcom.c b/drivers/pci/controller/dwc/pcie-qcom.c
-index d62cf302d..ed1fd45c8 100644
+index efad7c8d1..4d884519f 100644
 --- a/drivers/pci/controller/dwc/pcie-qcom.c
 +++ b/drivers/pci/controller/dwc/pcie-qcom.c
-@@ -2193,16 +2193,41 @@ static int qcom_pcie_probe(struct platform_device *pdev)
+@@ -2451,9 +2451,28 @@ static int qcom_pcie_probe(struct platform_device *pdev)
  	return ret;
  }
  
@@ -148,8 +147,9 @@ index d62cf302d..ed1fd45c8 100644
  	struct qcom_pcie *pcie;
 +	bool force;
  	int ret = 0;
+ 	const struct qcom_pcie_cfg *pcie_cfg = of_device_get_match_data(dev);
  
- 	pcie = dev_get_drvdata(dev);
+@@ -2464,7 +2483,13 @@ static int qcom_pcie_suspend_noirq(struct device *dev)
  	if (!pcie)
  		return 0;
  
@@ -163,7 +163,7 @@ index d62cf302d..ed1fd45c8 100644
  	if (ret)
  		return ret;
  
-@@ -2361,8 +2386,54 @@ DECLARE_PCI_FIXUP_EARLY(PCI_VENDOR_ID_QCOM, 0x0302, qcom_fixup_class);
+@@ -2628,8 +2653,54 @@ DECLARE_PCI_FIXUP_EARLY(PCI_VENDOR_ID_QCOM, 0x0302, qcom_fixup_class);
  DECLARE_PCI_FIXUP_EARLY(PCI_VENDOR_ID_QCOM, 0x1000, qcom_fixup_class);
  DECLARE_PCI_FIXUP_EARLY(PCI_VENDOR_ID_QCOM, 0x1001, qcom_fixup_class);
  
