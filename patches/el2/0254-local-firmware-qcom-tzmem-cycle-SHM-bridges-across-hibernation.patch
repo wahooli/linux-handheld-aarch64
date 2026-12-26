@@ -1,0 +1,178 @@
+From: Waltteri Hooli <1420194+wahooli@users.noreply.github.com>
+Subject: [PATCH] local: firmware: qcom: tzmem: cycle SHM bridges across
+ hibernation
+
+TZ's SHM bridge table is not part of a hibernation image. After a cold
+resume TZ has never seen the restored kernel's bridges (after a warm one it
+also holds the boot kernel's), so every SCM call that passes a tzmem pool
+buffer fails with -EINVAL for the rest of the boot. The self-owner bridges
+(0023/0025) make this el2-only.
+
+7.4 made it visible: fastrpc now assigns the ADSP remote heap at probe, the
+GLINK edge rebuild after resume re-probes it, qcom_scm_assign_mem() fails,
+and the channel close/re-announce loop retries ~1000 times a second until
+shutdown.
+
+Delete every bridge before the handoff (PM_HIBERNATION_PREPARE in the
+hibernating kernel, PM_RESTORE_PREPARE in the boot kernel) and re-create
+them over the same pool memory on PM_POST_HIBERNATION/PM_POST_RESTORE.
+Pool growth is refused in between. Revived from the shelved 0042, which was
+dropped as "no change" against the resume reset it was first written for.
+---
+--- a/drivers/firmware/qcom/qcom_tzmem.c
++++ b/drivers/firmware/qcom/qcom_tzmem.c
+@@ -15,10 +15,13 @@
+ #include <linux/kernel.h>
+ #include <linux/list.h>
+ #include <linux/mm.h>
++#include <linux/mutex.h>
++#include <linux/notifier.h>
+ #include <linux/once.h>
+ #include <linux/radix-tree.h>
+ #include <linux/slab.h>
+ #include <linux/spinlock.h>
++#include <linux/suspend.h>
+ #include <linux/types.h>
+ 
+ #include "qcom_scm.h"
+@@ -39,6 +42,7 @@
+ 	size_t increment;
+ 	size_t max_size;
+ 	spinlock_t lock;
++	struct list_head entry;
+ };
+ 
+ struct qcom_tzmem_chunk {
+@@ -49,6 +53,10 @@
+ static struct device *qcom_tzmem_dev;
+ static RADIX_TREE(qcom_tzmem_chunks, GFP_ATOMIC);
+ static DEFINE_SPINLOCK(qcom_tzmem_chunks_lock);
++/* Live pools, for the hibernation notifier; bridges are deregistered while torn_down. */
++static LIST_HEAD(qcom_tzmem_pools);
++static DEFINE_MUTEX(qcom_tzmem_pools_lock);
++static bool qcom_tzmem_pm_torn_down;
+ 
+ #ifndef CONFIG_QCOM_TZMEM_MODE_SHMBRIDGE
+ 
+@@ -67,6 +75,10 @@
+ 
+ }
+ 
++static void qcom_tzmem_register_pm_notifier(void)
++{
++}
++
+ #else
+ 
+ #include <linux/firmware/qcom/qcom_scm.h>
+@@ -207,6 +219,70 @@
+ 	kfree(handle);
+ }
+ 
++/*
++ * TZ's bridge table is not part of a hibernation image: after a cold resume
++ * TZ has never seen the restored kernel's bridges, after a warm one it also
++ * holds the boot kernel's, and SCM calls passing pool buffers fail -EINVAL.
++ * Delete every bridge before the handoff (PM_HIBERNATION_PREPARE in the
++ * hibernating kernel, PM_RESTORE_PREPARE in the boot kernel) and re-create
++ * them over the same memory on the post events.
++ */
++static int qcom_tzmem_pm_notifier(struct notifier_block *nb,
++				  unsigned long action, void *data)
++{
++	struct qcom_tzmem_pool *pool;
++	struct qcom_tzmem_area *area;
++	u64 *handle;
++	int ret;
++
++	guard(mutex)(&qcom_tzmem_pools_lock);
++
++	switch (action) {
++	case PM_HIBERNATION_PREPARE:
++	case PM_RESTORE_PREPARE:
++		if (qcom_tzmem_pm_torn_down)
++			break;
++		WRITE_ONCE(qcom_tzmem_pm_torn_down, true);
++		list_for_each_entry(pool, &qcom_tzmem_pools, entry) {
++			list_for_each_entry(area, &pool->areas, list) {
++				handle = area->priv;
++				qcom_tzmem_shm_bridge_delete(*handle);
++				*handle = 0;
++			}
++		}
++		break;
++	case PM_POST_HIBERNATION:
++	case PM_POST_RESTORE:
++		if (!qcom_tzmem_pm_torn_down)
++			break;
++		list_for_each_entry(pool, &qcom_tzmem_pools, entry) {
++			list_for_each_entry(area, &pool->areas, list) {
++				handle = area->priv;
++				ret = qcom_tzmem_shm_bridge_create(area->paddr,
++								   area->size, handle);
++				if (ret)
++					dev_err(qcom_tzmem_dev,
++						"failed to re-create SHM bridge for %pad+%zx: %d\n",
++						&area->paddr, area->size, ret);
++			}
++		}
++		WRITE_ONCE(qcom_tzmem_pm_torn_down, false);
++		break;
++	}
++
++	return NOTIFY_DONE;
++}
++
++static struct notifier_block qcom_tzmem_pm_nb = {
++	.notifier_call = qcom_tzmem_pm_notifier,
++};
++
++static void qcom_tzmem_register_pm_notifier(void)
++{
++	if (qcom_tzmem_using_shm_bridge)
++		register_pm_notifier(&qcom_tzmem_pm_nb);
++}
++
+ #endif /* CONFIG_QCOM_TZMEM_MODE_SHMBRIDGE */
+ 
+ static int qcom_tzmem_pool_add_memory(struct qcom_tzmem_pool *pool,
+@@ -214,6 +290,10 @@
+ {
+ 	int ret;
+ 
++	/* No new bridges while they are deregistered around hibernation. */
++	if (READ_ONCE(qcom_tzmem_pm_torn_down))
++		return -EBUSY;
++
+ 	struct qcom_tzmem_area *area __free(kfree) = kzalloc_obj(*area, gfp);
+ 	if (!area)
+ 		return -ENOMEM;
+@@ -304,6 +384,9 @@
+ 		}
+ 	}
+ 
++	scoped_guard(mutex, &qcom_tzmem_pools_lock)
++		list_add_tail(&pool->entry, &qcom_tzmem_pools);
++
+ 	return_ptr(pool);
+ }
+ EXPORT_SYMBOL_GPL(qcom_tzmem_pool_new);
+@@ -340,6 +423,9 @@
+ 
+ 	WARN(non_empty, "Freeing TZ memory pool with memory still allocated");
+ 
++	scoped_guard(mutex, &qcom_tzmem_pools_lock)
++		list_del(&pool->entry);
++
+ 	list_for_each_entry_safe(area, next, &pool->areas, list) {
+ 		list_del(&area->list);
+ 		qcom_tzmem_cleanup_area(area);
+@@ -526,6 +612,8 @@
+ static void qcom_tzmem_do_init(int *result)
+ {
+ 	*result = qcom_tzmem_init();
++	if (!*result)
++		qcom_tzmem_register_pm_notifier();
+ }
+ 
+ int qcom_tzmem_enable(struct device *dev)
