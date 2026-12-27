@@ -13,29 +13,60 @@ GLINK edge rebuild after resume re-probes it, qcom_scm_assign_mem() fails,
 and the channel close/re-announce loop retries ~1000 times a second until
 shutdown.
 
-Delete every bridge before the handoff (PM_HIBERNATION_PREPARE in the
-hibernating kernel, PM_RESTORE_PREPARE in the boot kernel) and re-create
-them over the same pool memory on PM_POST_HIBERNATION/PM_POST_RESTORE.
-Pool growth is refused in between. Revived from the shelved 0042, which was
-dropped as "no change" against the resume reset it was first written for.
+Tear every bridge down in qcom_scm's .freeze_late (after all other drivers
+have frozen, so their teardown SCM calls still work; it also covers the boot
+kernel, which quiesces before jumping into the image) and rebuild them over
+the same pool memory in .thaw_early/.restore_early. PM notifiers are too
+late for the rebuild: hibernate() thaws processes and filesystems before
+PM_POST_HIBERNATION, and efivarfs' thaw resync then saw every qseecom call
+fail and dropped all variables. Pool growth is refused while torn down.
+Revived from the shelved 0042.
 ---
+--- a/drivers/firmware/qcom/qcom_scm.c
++++ b/drivers/firmware/qcom/qcom_scm.c
+@@ -2892,11 +2892,31 @@
+ };
+ MODULE_DEVICE_TABLE(of, qcom_scm_dt_match);
+ 
++static int qcom_scm_freeze_late(struct device *dev)
++{
++	qcom_tzmem_pm_teardown();
++	return 0;
++}
++
++static int qcom_scm_thaw_early(struct device *dev)
++{
++	qcom_tzmem_pm_rebuild();
++	return 0;
++}
++
++/* TZ forgets SHM bridges across a hibernation power cycle, see qcom_tzmem.c. */
++static const struct dev_pm_ops qcom_scm_pm_ops = {
++	.freeze_late = qcom_scm_freeze_late,
++	.thaw_early = qcom_scm_thaw_early,
++	.restore_early = qcom_scm_thaw_early,
++};
++
+ static struct platform_driver qcom_scm_driver = {
+ 	.driver = {
+ 		.name	= "qcom_scm",
+ 		.of_match_table = qcom_scm_dt_match,
+ 		.suppress_bind_attrs = true,
++		.pm = pm_sleep_ptr(&qcom_scm_pm_ops),
+ 	},
+ 	.probe = qcom_scm_probe,
+ 	.shutdown = qcom_scm_shutdown,
 --- a/drivers/firmware/qcom/qcom_tzmem.c
 +++ b/drivers/firmware/qcom/qcom_tzmem.c
-@@ -15,10 +15,13 @@
+@@ -15,6 +15,7 @@
  #include <linux/kernel.h>
  #include <linux/list.h>
  #include <linux/mm.h>
 +#include <linux/mutex.h>
-+#include <linux/notifier.h>
  #include <linux/once.h>
  #include <linux/radix-tree.h>
  #include <linux/slab.h>
- #include <linux/spinlock.h>
-+#include <linux/suspend.h>
- #include <linux/types.h>
- 
- #include "qcom_scm.h"
-@@ -39,6 +42,7 @@
+@@ -39,6 +40,7 @@
  	size_t increment;
  	size_t max_size;
  	spinlock_t lock;
@@ -43,29 +74,35 @@ dropped as "no change" against the resume reset it was first written for.
  };
  
  struct qcom_tzmem_chunk {
-@@ -49,6 +53,10 @@
+@@ -49,6 +51,10 @@
  static struct device *qcom_tzmem_dev;
  static RADIX_TREE(qcom_tzmem_chunks, GFP_ATOMIC);
  static DEFINE_SPINLOCK(qcom_tzmem_chunks_lock);
-+/* Live pools, for the hibernation notifier; bridges are deregistered while torn_down. */
++/* Live pools, for the hibernation teardown; bridges are deregistered while torn_down. */
 +static LIST_HEAD(qcom_tzmem_pools);
 +static DEFINE_MUTEX(qcom_tzmem_pools_lock);
 +static bool qcom_tzmem_pm_torn_down;
  
  #ifndef CONFIG_QCOM_TZMEM_MODE_SHMBRIDGE
  
-@@ -67,6 +75,10 @@
+@@ -67,6 +73,16 @@
  
  }
  
-+static void qcom_tzmem_register_pm_notifier(void)
++void qcom_tzmem_pm_teardown(void)
 +{
 +}
++EXPORT_SYMBOL_GPL(qcom_tzmem_pm_teardown);
++
++void qcom_tzmem_pm_rebuild(void)
++{
++}
++EXPORT_SYMBOL_GPL(qcom_tzmem_pm_rebuild);
 +
  #else
  
  #include <linux/firmware/qcom/qcom_scm.h>
-@@ -207,6 +219,70 @@
+@@ -207,6 +223,66 @@
  	kfree(handle);
  }
  
@@ -73,12 +110,36 @@ dropped as "no change" against the resume reset it was first written for.
 + * TZ's bridge table is not part of a hibernation image: after a cold resume
 + * TZ has never seen the restored kernel's bridges, after a warm one it also
 + * holds the boot kernel's, and SCM calls passing pool buffers fail -EINVAL.
-+ * Delete every bridge before the handoff (PM_HIBERNATION_PREPARE in the
-+ * hibernating kernel, PM_RESTORE_PREPARE in the boot kernel) and re-create
-+ * them over the same memory on the post events.
++ * qcom_scm tears the bridges down in .freeze_late (also the boot kernel's,
++ * before it jumps into the image) and rebuilds them over the same memory in
++ * .thaw_early/.restore_early, before any process or filesystem thaws.
 + */
-+static int qcom_tzmem_pm_notifier(struct notifier_block *nb,
-+				  unsigned long action, void *data)
++void qcom_tzmem_pm_teardown(void)
++{
++	struct qcom_tzmem_pool *pool;
++	struct qcom_tzmem_area *area;
++	u64 *handle;
++
++	if (!qcom_tzmem_using_shm_bridge)
++		return;
++
++	guard(mutex)(&qcom_tzmem_pools_lock);
++
++	if (qcom_tzmem_pm_torn_down)
++		return;
++
++	WRITE_ONCE(qcom_tzmem_pm_torn_down, true);
++	list_for_each_entry(pool, &qcom_tzmem_pools, entry) {
++		list_for_each_entry(area, &pool->areas, list) {
++			handle = area->priv;
++			qcom_tzmem_shm_bridge_delete(*handle);
++			*handle = 0;
++		}
++	}
++}
++EXPORT_SYMBOL_GPL(qcom_tzmem_pm_teardown);
++
++void qcom_tzmem_pm_rebuild(void)
 +{
 +	struct qcom_tzmem_pool *pool;
 +	struct qcom_tzmem_area *area;
@@ -87,51 +148,23 @@ dropped as "no change" against the resume reset it was first written for.
 +
 +	guard(mutex)(&qcom_tzmem_pools_lock);
 +
-+	switch (action) {
-+	case PM_HIBERNATION_PREPARE:
-+	case PM_RESTORE_PREPARE:
-+		if (qcom_tzmem_pm_torn_down)
-+			break;
-+		WRITE_ONCE(qcom_tzmem_pm_torn_down, true);
-+		list_for_each_entry(pool, &qcom_tzmem_pools, entry) {
-+			list_for_each_entry(area, &pool->areas, list) {
-+				handle = area->priv;
-+				qcom_tzmem_shm_bridge_delete(*handle);
-+				*handle = 0;
-+			}
++	if (!qcom_tzmem_pm_torn_down)
++		return;
++
++	list_for_each_entry(pool, &qcom_tzmem_pools, entry) {
++		list_for_each_entry(area, &pool->areas, list) {
++			handle = area->priv;
++			ret = qcom_tzmem_shm_bridge_create(area->paddr,
++							   area->size, handle);
++			if (ret)
++				dev_err(qcom_tzmem_dev,
++					"failed to re-create SHM bridge for %pad+%zx: %d\n",
++					&area->paddr, area->size, ret);
 +		}
-+		break;
-+	case PM_POST_HIBERNATION:
-+	case PM_POST_RESTORE:
-+		if (!qcom_tzmem_pm_torn_down)
-+			break;
-+		list_for_each_entry(pool, &qcom_tzmem_pools, entry) {
-+			list_for_each_entry(area, &pool->areas, list) {
-+				handle = area->priv;
-+				ret = qcom_tzmem_shm_bridge_create(area->paddr,
-+								   area->size, handle);
-+				if (ret)
-+					dev_err(qcom_tzmem_dev,
-+						"failed to re-create SHM bridge for %pad+%zx: %d\n",
-+						&area->paddr, area->size, ret);
-+			}
-+		}
-+		WRITE_ONCE(qcom_tzmem_pm_torn_down, false);
-+		break;
 +	}
-+
-+	return NOTIFY_DONE;
++	WRITE_ONCE(qcom_tzmem_pm_torn_down, false);
 +}
-+
-+static struct notifier_block qcom_tzmem_pm_nb = {
-+	.notifier_call = qcom_tzmem_pm_notifier,
-+};
-+
-+static void qcom_tzmem_register_pm_notifier(void)
-+{
-+	if (qcom_tzmem_using_shm_bridge)
-+		register_pm_notifier(&qcom_tzmem_pm_nb);
-+}
++EXPORT_SYMBOL_GPL(qcom_tzmem_pm_rebuild);
 +
  #endif /* CONFIG_QCOM_TZMEM_MODE_SHMBRIDGE */
  
@@ -167,12 +200,13 @@ dropped as "no change" against the resume reset it was first written for.
  	list_for_each_entry_safe(area, next, &pool->areas, list) {
  		list_del(&area->list);
  		qcom_tzmem_cleanup_area(area);
-@@ -526,6 +612,8 @@
- static void qcom_tzmem_do_init(int *result)
- {
- 	*result = qcom_tzmem_init();
-+	if (!*result)
-+		qcom_tzmem_register_pm_notifier();
- }
+--- a/drivers/firmware/qcom/qcom_tzmem.h
++++ b/drivers/firmware/qcom/qcom_tzmem.h
+@@ -9,5 +9,7 @@
+ struct device;
  
- int qcom_tzmem_enable(struct device *dev)
+ int qcom_tzmem_enable(struct device *dev);
++void qcom_tzmem_pm_teardown(void);
++void qcom_tzmem_pm_rebuild(void);
+ 
+ #endif /* __QCOM_TZMEM_PRIV_H */
