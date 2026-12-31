@@ -182,7 +182,7 @@ shared/0247-soc-qcom-add-ADSP-power-limits-Modern-Standby-notifier.patch
 0903-power-supply-qcom-battmgr-expose-the-charge-current-limit.patch
 0904-power-supply-qcom-battmgr-report-charge-threshold-set-failures.patch
 9000-arm64-dts-qcom-add-the-AYN-Odin-3.patch
-9001-arm64-dts-qcom-cq8725s-ayn-drop-ss-redriver-fix-qmp-supplies.patch
+9001-arm64-dts-qcom-cq8725s-ayn-drop-ss-redriver.patch
 9002-arm64-dts-qcom-cq8725s-ayn-wifi-rails-wsa-deadzone.patch
 9003-arm64-dts-qcom-cq8725s-ayn-odin3-deeper-backlight-floor.patch
 9004-arm64-dts-qcom-cq8725s-ayn-odin3-internal-mic.patch
@@ -239,3 +239,12 @@ shared/0252-drm-msm-Attach-a-driver-to-the-GMU.patch
 9049-arm64-dts-qcom-cq8725s-ayn-odin3-double-tap-and-fingerprint.patch
 9050-arm64-dts-qcom-add-the-AYN-Odin-3-Portal.patch
 9051-input-rsinput-power-the-MCU-off-in-suspend.patch
+0626-drm-msm-dp-mask-link-interrupts-while-link-clocks-are-off.patch
+0627-phy-qcom-qmp-combo-leave-the-USB-PCS-alone-in-DP-only-mode.patch
+0628-phy-qcom-qmp-combo-dont-disable-the-pipe-clock-when-USB-power-on-fails.patch
+0629-usb-dwc3-qcom-check-for-hcd-in-dwc3_qcom_read_usb2_speed.patch
+0630-usb-dwc3-qcom-restore-UTMI-PIPE-clock-on-resume.patch
+0631-usb-dwc3-qcom-use-the-UTMI-clock-as-PIPE-clock-in-DisplayPort-only-modes.patch
+9052-arm64-dts-qcom-cq8725s-ayn-usb-mode-switch.patch
+9053-usb-typec-mux-wcd939x-keep-USB-2.0-connected-in-DP-only-modes.patch
+9054-usb-typec-ucsi-glink-leave-the-SM8750-muxes-to-pmic-glink-altmode.patch

@@ -1,17 +1,16 @@
-From: Waltteri Hooli <waltteri.hooli@nortal.com>
-Subject: [PATCH] arm64: dts: qcom: cq8725s-ayn: drop the SS redriver, fix the QMP PHY supplies
+From: Waltteri Hooli <1420194+wahooli@users.noreply.github.com>
+Subject: [PATCH] arm64: dts: qcom: cq8725s-ayn: drop the SS redriver
 
-Two Type-C fixes on top of the vendored Odin 3 tree (9000):
+The NB7VPQ904M at i2c 0x1c never acks: plugging a USB-C hub logs a burst of
+"geni_i2c a94000.i2c: GPI transfer failed: -5" and the hub never enumerates.
+Route the connector's SS port straight to the QMP PHY again and disable the
+redriver node. AYN's own 7.4 tree has no redriver node either.
 
-- The NB7VPQ904M at i2c 0x1c never acks: plugging a USB-C hub logs a burst
-  of "geni_i2c a94000.i2c: GPI transfer failed: -5" and the hub never
-  enumerates. Route the connector's SS port straight to the QMP PHY again and
-  disable the redriver node. With that the hub enumerates and DP AUX reads the
-  sink's DPCD. Verified on hardware 2026-10-21.
-
-- usb_dp_qmpphy had vdda-phy and vdda-pll swapped (1.2 V on phy, 0.88 V on
-  pll). Same fix as armada-os/armada#722, "fix the swapped USB QMP PHY
-  supplies".
+Leave the usb_dp_qmpphy supplies as they are (phy = L3G, pll = L2D), the same
+as in AYN's and armada's trees. Swapping them to match sm8750-mtp.dts drops
+the load reported on L2D from 36 mA to 21.8 mA, under the 30 mA it needs for
+high-power mode, and L2D also feeds the eUSB2 PHY. regulator_summary showed
+L2D idle with a dock whose DP AUX and USB 2.0 were both dead.
 
 ---
 --- a/arch/arm64/boot/dts/qcom/cq8725s-ayn-common.dtsi	2026-10-21 17:43:17.525200529 +0300
@@ -41,17 +40,6 @@ Two Type-C fixes on top of the vendored Odin 3 tree (9000):
 +		status = "disabled";
  
  		vcc-supply = <&vreg_l15b_1p8>;
- 
-@@ -1448,8 +1455,8 @@
- };
- 
- &usb_dp_qmpphy {
--	vdda-phy-supply = <&vreg_l3g_1p2>;
--	vdda-pll-supply = <&vreg_l2d_0p88>;
-+	vdda-phy-supply = <&vreg_l2d_0p88>;
-+	vdda-pll-supply = <&vreg_l3g_1p2>;
- 
- 	mode-switch;
  
 @@ -1457,7 +1464,7 @@
  };

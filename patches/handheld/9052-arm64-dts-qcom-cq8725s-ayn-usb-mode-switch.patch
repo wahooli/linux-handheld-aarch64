@@ -1,0 +1,19 @@
+From: Waltteri Hooli <1420194+wahooli@users.noreply.github.com>
+Subject: [PATCH] arm64: dts: qcom: cq8725s-ayn: make the USB controller a mode switch
+
+With DP on all four lanes the QMP PHY powers its USB side down, and the
+controller needs the UTMI clock in place of the PIPE clock to keep USB 2.0
+running. The glue does that when it is told about the DP mode (armada's 0631).
+Same as armada's cq8725s-ayn-common.dtsi.
+---
+--- a/arch/arm64/boot/dts/qcom/cq8725s-ayn-common.dtsi
++++ b/arch/arm64/boot/dts/qcom/cq8725s-ayn-common.dtsi
+@@ -1482,6 +1482,8 @@
+ };
+ 
+ &usb {
++	mode-switch;
++
+ 	status = "okay";
+ };
+ 

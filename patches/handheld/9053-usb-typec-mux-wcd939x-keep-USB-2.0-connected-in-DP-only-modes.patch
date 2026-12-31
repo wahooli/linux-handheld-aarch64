@@ -1,0 +1,22 @@
+From: Waltteri Hooli <1420194+wahooli@users.noreply.github.com>
+Subject: [PATCH] usb: typec: mux: wcd939x: keep USB 2.0 connected in DP-only modes
+
+Pin assignments C and E give all four high-speed lanes to DisplayPort, but
+D+/D- are separate pins and stay USB 2.0. The driver leaves the DNL/DPR
+switches open there, so the hub of a DP-only dock never enumerates. Read on
+an Odin 3 with such a dock: SWITCH_SETTINGS_ENABLE = 0xe0.
+---
+--- a/drivers/usb/typec/mux/wcd939x-usbss.c
++++ b/drivers/usb/typec/mux/wcd939x-usbss.c
+@@ -278,9 +278,10 @@
+ 		enable_usb = true;
+ 	} else if (usbss->svid) {
+ 		switch (usbss->mode) {
+-		/* DP Only */
++		/* DP on all four lanes, D+/D- still carry USB 2.0 */
+ 		case TYPEC_DP_STATE_C:
+ 		case TYPEC_DP_STATE_E:
++			enable_usb = true;
+ 			enable_dp = true;
+ 			break;
+ 

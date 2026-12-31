@@ -1,0 +1,71 @@
+From: Waltteri Hooli <1420194+wahooli@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 15:00:00 +0200
+Subject: [PATCH] usb: typec: ucsi_glink: leave the SM8750 muxes to
+ pmic_glink_altmode
+
+pmic_glink_altmode and UCSI both set the mode of the same Type-C muxes.
+UCSI knows neither the DP pin assignment nor when the firmware switched,
+and its bare USB mode can land after the DP one: the WCD939x then drops the
+AUX lines and the QMP combo PHY resets under DisplayPort. Its safe mode on
+disconnect can likewise land on top of a new connection.
+
+Stop UCSI from setting those two modes on SM8750. It keeps the data role,
+the orientation and the audio and debug accessory modes, which
+pmic_glink_altmode does not handle.
+
+Link: https://github.com/armada-os/armada/issues/949
+Signed-off-by: Waltteri Hooli <1420194+wahooli@users.noreply.github.com>
+---
+--- a/drivers/usb/typec/ucsi/ucsi.c
++++ b/drivers/usb/typec/ucsi/ucsi.c
+@@ -1313,7 +1313,8 @@ static void ucsi_unregister_partner(stru
+ 	if (!con->partner)
+ 		return;
+ 
+-	typec_set_mode(con->port, TYPEC_STATE_SAFE);
++	if (!(con->ucsi->quirks & UCSI_EXTERNAL_MUX))
++		typec_set_mode(con->port, TYPEC_STATE_SAFE);
+ 	if (con->ucsi->ops->remove_partner_altmodes)
+ 		con->ucsi->ops->remove_partner_altmodes(con);
+ 
+@@ -1356,7 +1357,8 @@ static void ucsi_partner_change(struct u
+ 			typec_set_mode(con->port, TYPEC_MODE_AUDIO);
+ 			break;
+ 		default:
+-			if (UCSI_CONSTAT(con, PARTNER_FLAG_USB) &&
++			if (!(con->ucsi->quirks & UCSI_EXTERNAL_MUX) &&
++			    UCSI_CONSTAT(con, PARTNER_FLAG_USB) &&
+ 			    !UCSI_CONSTAT(con, PARTNER_FLAG_ALT_MODE))
+ 				typec_set_mode(con->port, TYPEC_STATE_USB);
+ 		}
+--- a/drivers/usb/typec/ucsi/ucsi_glink.c
++++ b/drivers/usb/typec/ucsi/ucsi_glink.c
+@@ -375,6 +375,8 @@ static void pmic_glink_ucsi_destroy(void
+ static unsigned long quirk_sc8180x = UCSI_NO_PARTNER_PDOS;
+ static unsigned long quirk_sc8280xp = UCSI_NO_PARTNER_PDOS | UCSI_DELAY_DEVICE_PDOS;
+ static unsigned long quirk_sm8450 = UCSI_DELAY_DEVICE_PDOS;
++/* pmic_glink_altmode drives the same muxes and knows the DP pin assignment */
++static unsigned long quirk_sm8750 = UCSI_DELAY_DEVICE_PDOS | UCSI_EXTERNAL_MUX;
+ static unsigned long quirk_x1e80100 = UCSI_DELAY_DEVICE_PDOS | UCSI_USB4_IMPLIES_USB;
+ 
+ static const struct of_device_id pmic_glink_ucsi_of_quirks[] = {
+@@ -386,6 +388,7 @@ static const struct of_device_id pmic_gl
+ 	{ .compatible = "qcom,sm8350-pmic-glink", .data = &quirk_sc8180x, },
+ 	{ .compatible = "qcom,sm8450-pmic-glink", .data = &quirk_sm8450, },
+ 	{ .compatible = "qcom,sm8550-pmic-glink", .data = &quirk_sm8450, },
++	{ .compatible = "qcom,sm8750-pmic-glink", .data = &quirk_sm8750, },
+ 	{ .compatible = "qcom,x1e80100-pmic-glink", .data = &quirk_x1e80100, },
+ 	{}
+ };
+--- a/drivers/usb/typec/ucsi/ucsi.h
++++ b/drivers/usb/typec/ucsi/ucsi.h
+@@ -512,6 +512,9 @@ struct ucsi {
+ 
+ /* USB4 connection can imply that USB communcation is supported */
+ #define UCSI_USB4_IMPLIES_USB	BIT(2)
++
++/* Another driver sets the port's USB, alternate and safe modes */
++#define UCSI_EXTERNAL_MUX	BIT(3)
+ };
+ 
+ #define UCSI_MAX_DATA_LENGTH(u) (((u)->version < UCSI_VERSION_2_0) ? 0x10 : 0xff)
