@@ -179,6 +179,7 @@ jobs:
       - name: Resolve the patch stack
         id: fetch
         env:
+          GH_TOKEN: ${{ github.token }}
           KERNEL_SOURCE_OVERRIDE: ${{ inputs.kernel_source }}
           KERNEL_REF_OVERRIDE: ${{ inputs.kernel_ref }}
           BASE_VERSION_OVERRIDE: ${{ inputs.base_version }}

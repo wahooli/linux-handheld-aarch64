@@ -10,7 +10,7 @@ shared/0034-drm-msm-dpu-Restore-the-interconnect-vote-on-runtime-.patch
 0068a-drm-msm-dpu-drop-the-SM8750-DSPP-gamma-block.patch
 0069-dt-bindings-display-msm-dpu-lutdma-reg.patch
 0070-arm64-dts-qcom-dpu-lutdma-reg.patch
-0016-rp5-smooth-brightness-adjustment.patch
+0420-msm-dsi-keep-link-clocks-up-while-display-active.patch
 0056_Xm-Plus-XM91080G-panel.patch
 0028-drm-panel-Add-panel-driver-for-Chipone-ICNA35XX-base.patch
 0051-gpu-panel-add-Pocket-ACE-panel-driver.patch

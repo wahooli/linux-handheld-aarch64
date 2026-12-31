@@ -233,6 +233,20 @@ try_armada() {
     [ "${USE_ARMADA}" = yes ] || return 1
     curl -fsSL --retry 3 -o "$2" "${ARMADA_RAW}/$1"
 }
+# A patch armada deleted: take it from the parent of the commit that deleted it, and print that
+# parent. Only on a 404, so a failed download cannot pass for a deletion and bring in an old copy.
+try_armada_deleted() {
+    [ "${USE_ARMADA}" = yes ] || return 1
+    local path="packages/kernel/patches/$1" code last
+    code="$(curl -sL --retry 3 -o /dev/null -w '%{http_code}' "${ARMADA_RAW}/patches/$1")" || return 1
+    [ "${code}" = 404 ] || return 1
+    last="$(curl -fsSL --retry 3 ${GH_TOKEN:+-H "Authorization: Bearer ${GH_TOKEN}"} \
+        "https://api.github.com/repos/armada-os/armada/commits?path=${path}&sha=${ARMADA_REF}&per_page=1" \
+        | jq -r '.[0].parents[0].sha // empty')" || return 1
+    [ -n "${last}" ] || return 1
+    curl -fsSL --retry 3 -o "$2" "https://raw.githubusercontent.com/armada-os/armada/${last}/${path}" || return 1
+    echo "${last}"
+}
 # Most ROCKNIX probes 404: no --retry, stderr dropped.
 try_rocknix() {
     local name="$1" out="$2" d root="${3:-${ROCKNIX_RAW}}"
@@ -359,6 +373,9 @@ for line in ${SERIES_PATCHES[@]+"${SERIES_PATCHES[@]}"}; do
     if [ -f "${out}" ] && [ -z "${FORCE}" ]; then continue; fi
     if try_armada "patches/${line}" "${out}"; then
         n_armada=$((n_armada+1))
+    elif last="$(try_armada_deleted "${line}" "${out}")"; then
+        n_armada=$((n_armada+1))
+        note "${line}: armada@${ARMADA_REF:0:12} deleted it; using the last copy, from ${last:0:12} -- see what replaced it"
     elif try_rocknix "${line}" "${out}"; then
         n_rocknix=$((n_rocknix+1))
         note "${line} came from ROCKNIX (7.1.3-based), not armada -- verify it applies"
