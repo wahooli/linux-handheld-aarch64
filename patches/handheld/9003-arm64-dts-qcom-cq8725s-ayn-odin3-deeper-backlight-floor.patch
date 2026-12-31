@@ -5,13 +5,14 @@ Steam's brightness slider stops at 40 on the 0..4096 luminance-linear
 scale 0060 exposes, which is DBV ~411 through the driver's table: about
 1% of full luminance, and still bright on the OLED in the dark. Override
 the table for this board (0059's brightness-levels/num-interpolated-steps)
-so the bottom quarter of Steam's slider spans DBV 12..968 log-evenly, and
+so the bottom quarter of Steam's slider spans DBV 74..968, and
 everything from sysfs 256 up stays the driver's measured curve.
 
-The floor, DBV 12 at sysfs 40, was picked on the device by stepping raw
-DBV values: still visibly dimmer than ~118, and usable. Nothing in the
-desktop session goes below 41 (hypridle's 1%) or 82 (swayosd's 2%), so
-the steep 0..32 segment that interpolation leaves is never used.
+The floor was picked on the device (2026-12-31): stepping from DBV 12 to 86
+shows no change and 115 is the first brighter step, while 97 is visibly
+brighter than 12. So the slider's end stays below 97 and its first move
+crosses it. An earlier version went down to 12, which left the slider's low
+end dead.
 
 ---
 --- a/arch/arm64/boot/dts/qcom/cq8725s-ayn-odin3.dts
@@ -26,11 +27,11 @@ the steep 0..32 segment that interpolation leaves is never used.
 +	 * never writes below 40 (it squares its slider, 1% of the scale), which
 +	 * the driver's table puts at DBV ~411: still bright on an OLED at night.
 +	 * Below the knee at 256 the DBV now falls log-evenly in Steam's slider
-+	 * position to 12 at 40, the dimmest level judged usable on the device;
-+	 * from 256 up these are the driver's entries unchanged.
++	 * position to ~97 at 48, then to 74 at 40: steps between DBV 12 and 86
++	 * could not be told apart. From 256 up these are the driver's entries.
 +	 */
 +	brightness-levels = <
-+		   0    8   26   58  115  212  366  606
++		   0   52  143  220  316  435  580  756
 +		 968 1021 1072 1118 1164 1207 1248 1288
 +		1327 1363 1399 1434 1468 1501 1533 1564
 +		1595 1625 1654 1682 1711 1738 1765 1791
