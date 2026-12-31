@@ -1,0 +1,26 @@
+From: Waltteri Hooli <1420194+wahooli@users.noreply.github.com>
+Subject: [PATCH] arm64: dts: qcom: cq8725s-ayn: allow HBR3 on DisplayPort
+
+Without link-frequencies on the DP output endpoint the msm DP driver caps
+the link at HBR2. That halves the headroom of docks that keep two lanes for
+USB 3: 4K60 does not fit in HBR2 x2. List the rates up to HBR3, as
+sm8750-mtp.dts and AYN's own CQ8725S tree (AYNTechnologies/linux
+2b7519a35cff) do.
+
+Not tested on hardware.
+
+---
+--- a/arch/arm64/boot/dts/qcom/cq8725s-ayn-common.dtsi	2026-12-31 08:16:03.225565995 +0200
++++ b/arch/arm64/boot/dts/qcom/cq8725s-ayn-common.dtsi	2026-12-31 08:16:03.244163559 +0200
+@@ -976,6 +976,11 @@
+ 	status = "okay";
+ };
+ 
++&mdss_dp0_out {
++	/* Without link-frequencies the msm DP driver caps the link at HBR2 */
++	link-frequencies = /bits/ 64 <1620000000 2700000000 5400000000 8100000000>;
++};
++
+ &mdss_dsi0 {
+ 	vdda-supply = <&vreg_l3g_1p2>;
+ 

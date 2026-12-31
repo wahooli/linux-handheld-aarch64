@@ -1,0 +1,49 @@
+From: Waltteri Hooli <1420194+wahooli@users.noreply.github.com>
+Subject: [PATCH] input: rsinput: power the MCU off in suspend
+
+Suspend held the MCU in reset but left its supply on. Close the UART and turn
+the supply off too, as AYNTechnologies/linux does in its rsinput driver.
+---
+diff --git a/drivers/input/joystick/rsinput.c b/drivers/input/joystick/rsinput.c
+index 5d46d0e..00360c8 100644
+--- a/drivers/input/joystick/rsinput.c
++++ b/drivers/input/joystick/rsinput.c
+@@ -697,21 +697,35 @@ static int rsinput_suspend(struct device *dev)
+ 
+     /*
+      * Stop continuous MCU reports before the UART suspends; otherwise the
+-     * UART IRQ can be disabled as spurious. rsinput_resume() powers the
+-     * MCU back on through rsinput_init_commands().
++     * UART IRQ can be disabled as spurious.
+      */
++    serdev_device_close(drv->serdev);
++
+     if (drv->enable_gpio)
+         gpiod_set_value_cansleep(drv->enable_gpio, 0);
+ 
+     if (drv->reset_gpio)
+         gpiod_set_value_cansleep(drv->reset_gpio, 0);
+ 
+-    return 0;
++    return regulator_disable(drv->vdd);
+ }
+ 
+ static int rsinput_resume(struct device *dev)
+ {
+     struct rsinput_driver *drv = dev_get_drvdata(dev);
++    int error;
++
++    error = regulator_enable(drv->vdd);
++    if (error)
++        return error;
++
++    drv->rx_len = 0;
++    error = serdev_device_open(drv->serdev);
++    if (error)
++        return error;
++
++    serdev_device_set_baudrate(drv->serdev, 115200);
++    serdev_device_set_flow_control(drv->serdev, false);
+ 
+     return rsinput_init_commands(drv);
+ }

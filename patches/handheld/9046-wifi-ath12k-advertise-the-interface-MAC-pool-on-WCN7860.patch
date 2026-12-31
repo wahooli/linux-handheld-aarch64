@@ -1,0 +1,20 @@
+From: Waltteri Hooli <1420194+wahooli@users.noreply.github.com>
+Subject: [PATCH] wifi: ath12k: advertise the interface MAC pool on WCN7860
+
+Interfaces added beside the station (AP, P2P) need their own MAC address.
+The WCN7850 advertises a pool of them; the WCN7860 entry (0039) predates the
+flag. Set it, as AYNTechnologies/linux 1c6e2860c010 does for the same chip.
+---
+diff --git a/drivers/net/wireless/ath/ath12k/wifi7/hw.c b/drivers/net/wireless/ath/ath12k/wifi7/hw.c
+index e1cfef3..0f6b231 100644
+--- a/drivers/net/wireless/ath/ath12k/wifi7/hw.c
++++ b/drivers/net/wireless/ath/ath12k/wifi7/hw.c
+@@ -810,6 +810,8 @@ static const struct ath12k_hw_params ath12k_wifi7_hw_params[] = {
+ 		.current_cc_support = true,
+ 
+ 		.dp_primary_link_only = false,
++		.host_alloc_ml_id = false,
++		.advertise_iface_mac_pool = true,
+ 	},
+ 	{
+ 		.name = "qcc2072 hw1.0",

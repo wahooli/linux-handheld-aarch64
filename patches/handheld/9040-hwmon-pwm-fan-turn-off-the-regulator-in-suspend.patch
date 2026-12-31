@@ -1,0 +1,36 @@
+From: Teguh Sobirin <teguh@sobir.in>
+Date: Wed, 23 Dec 2026 15:10:44 +0700
+Subject: [PATCH] hwmon: (pwm-fan) Turn off the regulator in suspend
+
+The default enable mode keeps the regulator on while the fan is stopped,
+and suspend follows that mode, so the fan supply stays on during system
+sleep. If the fan is already stopped, pwm_fan_power_off() returns early
+and does not touch the regulator at all.
+
+Suspend used to turn the regulator off unconditionally. Do that again.
+Resume needs no change, as the regulator is turned on when the fan is
+started.
+
+Fixes: b99152d4f04b ("hwmon: (pwm-fan) Switch regulator dynamically")
+
+Signed-off-by: Teguh Sobirin <teguh@sobir.in>
+---
+diff --git a/drivers/hwmon/pwm-fan.c b/drivers/hwmon/pwm-fan.c
+index c60189f..1c7c0d0 100644
+--- a/drivers/hwmon/pwm-fan.c
++++ b/drivers/hwmon/pwm-fan.c
+@@ -714,8 +714,13 @@ static void pwm_fan_shutdown(struct platform_device *pdev)
+ static int pwm_fan_suspend(struct device *dev)
+ {
+ 	struct pwm_fan_ctx *ctx = dev_get_drvdata(dev);
++	int ret;
++
++	ret = pwm_fan_power_off(ctx, true);
++	if (ret)
++		return ret;
+ 
+-	return pwm_fan_power_off(ctx, true);
++	return pwm_fan_switch_power(ctx, false);
+ }
+ 
+ static int pwm_fan_resume(struct device *dev)

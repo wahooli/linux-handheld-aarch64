@@ -1,0 +1,77 @@
+From: Waltteri Hooli <1420194+wahooli@users.noreply.github.com>
+Subject: [PATCH] arm64: dts: qcom: add the AYN Odin 3 Portal
+
+The Odin 3 with a 7 inch VTDR6130 panel, from AYNTechnologies/linux
+053981c2671a, expressed as what differs from our Odin 3 tree. Its firmware is
+looked for in qcom/sm8750/ayn/odin3portal/. Untested: no device here.
+---
+diff --git a/arch/arm64/boot/dts/qcom/Makefile b/arch/arm64/boot/dts/qcom/Makefile
+index 5b2cc6a..dc2407b 100644
+--- a/arch/arm64/boot/dts/qcom/Makefile
++++ b/arch/arm64/boot/dts/qcom/Makefile
+@@ -15,6 +15,7 @@ dtb-$(CONFIG_ARCH_QCOM)	+= apq8096-db820c.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= apq8096sg-db820c.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= apq8096-ifc6640.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= cq8725s-ayn-odin3.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= cq8725s-ayn-odin3portal.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= eliza-cqs-evk.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= eliza-mtp.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= glymur-asus-zenbook-a14-ux3407na.dtb
+diff --git a/arch/arm64/boot/dts/qcom/cq8725s-ayn-odin3portal.dts b/arch/arm64/boot/dts/qcom/cq8725s-ayn-odin3portal.dts
+new file mode 100644
+index 0000000..97633ab
+--- /dev/null
++++ b/arch/arm64/boot/dts/qcom/cq8725s-ayn-odin3portal.dts
+@@ -0,0 +1,52 @@
++// SPDX-License-Identifier: BSD-3-Clause
++/*
++ * Copyright (c) 2026 Teguh Sobirin.
++ */
++
++#include "cq8725s-ayn-odin3.dts"
++
++/ {
++	model = "AYN Odin 3 Portal";
++	compatible = "ayn,odin3portal", "qcom,cq8725s", "qcom,sm8750-mtp", "qcom,sm8750";
++};
++
++&display_panel {
++	compatible = "ayntec,odin3portal-panel";
++	rotation = <270>;
++
++	/* Tuned for the Odin 3's panel */
++	/delete-property/ brightness-levels;
++	/delete-property/ num-interpolated-steps;
++};
++
++&pmih0108_hv_haptics {
++	qcom,vmax-mv = <1300>;
++};
++
++&pcieport0 {
++	wifi@0 {
++		qcom,calibration-variant = "AYN_Odin3_Portal";
++	};
++};
++
++&remoteproc_adsp {
++	firmware-name = "qcom/sm8750/ayn/odin3portal/adsp.mbn",
++			"qcom/sm8750/ayn/odin3portal/adsp_dtb.mbn";
++};
++
++&remoteproc_cdsp {
++	firmware-name = "qcom/sm8750/ayn/odin3portal/cdsp.mbn",
++			"qcom/sm8750/ayn/odin3portal/cdsp_dtb.mbn";
++};
++
++&remoteproc_soccp {
++	firmware-name = "qcom/sm8750/ayn/odin3portal/soccp.mbn";
++};
++
++&spk_amp_l {
++	firmware-name = "qcom/sm8750/ayn/odin3portal/aw883xx_acf.bin";
++};
++
++&spk_amp_r {
++	firmware-name = "qcom/sm8750/ayn/odin3portal/aw883xx_acf.bin";
++};

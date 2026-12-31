@@ -1,0 +1,68 @@
+From: Waltteri Hooli <1420194+wahooli@users.noreply.github.com>
+Subject: [PATCH] arm64: dts: qcom: cq8725s-ayn: fan speed, volume key wakeup
+
+From AYNTechnologies/linux 2b7519a35cff: the fan's tachometer on GPIO 129, a
+faster top cooling level, the fan supply's 5 ms start-up time, and the
+volume up key as a wakeup source.
+
+Not taken: its thermal zones driving the fan. The image runs the fan from
+handheld-powerd, and the two would fight over it.
+---
+diff --git a/arch/arm64/boot/dts/qcom/cq8725s-ayn-common.dtsi b/arch/arm64/boot/dts/qcom/cq8725s-ayn-common.dtsi
+index d6992fb..6eca205 100644
+--- a/arch/arm64/boot/dts/qcom/cq8725s-ayn-common.dtsi
++++ b/arch/arm64/boot/dts/qcom/cq8725s-ayn-common.dtsi
+@@ -6,6 +6,7 @@
+ /dts-v1/;
+ 
+ #include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/interrupt-controller/irq.h>
+ #include <dt-bindings/leds/common.h>
+ #include <dt-bindings/regulator/qcom,rpmh-regulator.h>
+ #include <dt-bindings/input/qcom,hv-haptics.h>
+@@ -95,10 +96,13 @@
+ 		fan-supply = <&vdd_fan_5v0>;
+ 		pwms = <&pm8550_pwm 3 40000>;
+ 
++		pulses-per-revolution = <2>;
++		interrupts-extended = <&tlmm 129 IRQ_TYPE_EDGE_FALLING>;
++
+ 		#cooling-cells = <2>;
+-		cooling-levels = <0 30 45 60 70 90 120 150>;
++		cooling-levels = <0 30 45 60 70 90 120 150 175>;
+ 		pinctrl-names = "default";
+-		pinctrl-0 = <&fan_pwm_default>;
++		pinctrl-0 = <&fan_pwm_default>, <&fan_int_default>;
+ 	};
+ 
+ 	gpio-keys {
+@@ -113,6 +117,7 @@
+ 			gpios = <&pm8550_gpios 6 GPIO_ACTIVE_LOW>;
+ 			debounce-interval = <15>;
+ 			linux,can-disable;
++			wakeup-source;
+ 		};
+ 	};
+ 
+@@ -255,6 +260,7 @@
+ 
+ 		gpio = <&tlmm 84 GPIO_ACTIVE_HIGH>;
+ 		enable-active-high;
++		startup-delay-us = <5000>;
+ 
+ 		pinctrl-names = "default";
+ 		pinctrl-0 = <&fan_pwr_default>;
+@@ -1326,6 +1332,13 @@
+ 		};
+ 	};
+ 
++	fan_int_default: fan-int-default-state {
++		pins = "gpio129";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-disable;
++	};
++
+ 	fan_pwr_default: fan-pwr-default-state {
+ 		pins = "gpio84";
+ 		function = "gpio";

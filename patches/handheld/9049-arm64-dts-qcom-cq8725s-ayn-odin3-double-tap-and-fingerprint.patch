@@ -1,0 +1,81 @@
+From: Waltteri Hooli <1420194+wahooli@users.noreply.github.com>
+Subject: [PATCH] arm64: dts: qcom: cq8725s-ayn-odin3: double tap to wake,
+ fingerprint sensor
+
+From AYNTechnologies/linux 2b7519a35cff and 2e4dfe0e3b6d: link the
+touchscreen to the panel, so it looks for a double tap while the panel is
+off, and describe the FT9362 fingerprint sensor, which userspace drives
+through spidev.
+---
+diff --git a/arch/arm64/boot/dts/qcom/cq8725s-ayn-odin3.dts b/arch/arm64/boot/dts/qcom/cq8725s-ayn-odin3.dts
+index f24d690..de34b03 100644
+--- a/arch/arm64/boot/dts/qcom/cq8725s-ayn-odin3.dts
++++ b/arch/arm64/boot/dts/qcom/cq8725s-ayn-odin3.dts
+@@ -58,6 +58,9 @@
+ 
+ 		touchscreen-size-x = <1080>;
+ 		touchscreen-size-y = <1920>;
++
++		/* Double tap to wake while the panel is off (9041) */
++		panel = <&display_panel>;
+ 	};
+ };
+ 
+@@ -282,6 +285,26 @@
+ 	firmware-name = "qcom/sm8750/ayn/odin3/soccp.mbn";
+ };
+ 
++&spi2 {
++	status = "okay";
++
++	fingerprint@0 {
++		compatible = "focaltech,ft9362";
++		reg = <0>;
++
++		interrupts-extended = <&tlmm 99 IRQ_TYPE_EDGE_RISING>;
++
++		pinctrl-0 = <&fp_int_default>, <&fp_rst_default>;
++		pinctrl-names = "default";
++
++		reset-gpios = <&tlmm 78 GPIO_ACTIVE_LOW>;
++
++		spi-max-frequency = <4000000>;
++
++		vdd-supply = <&vreg_l14b_3p2>;
++	};
++};
++
+ &spk_amp_l {
+ 	firmware-name = "qcom/sm8750/ayn/odin3/aw883xx_acf.bin";
+ };
+@@ -347,6 +370,21 @@
+ 		drive-strength = <2>;
+ 	};
+ 
++	fp_int_default: fp-int-default-state {
++		pins = "gpio99";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-pull-down;
++	};
++
++	fp_rst_default: fp-rst-default-state {
++		pins = "gpio78";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-disable;
++		output-high;
++	};
++
+ 	paddle_keys_default: paddle-keys-default-state {
+ 		pins = "gpio3", "gpio7";
+ 		function = "gpio";
+@@ -439,3 +477,8 @@
+ 		armada,mdss = <&mdss>;
+ 	};
+ };
++
++/* Also the supply of the fingerprint sensor, which spidev does not handle */
++&vreg_l14b_3p2 {
++	regulator-always-on;
++};

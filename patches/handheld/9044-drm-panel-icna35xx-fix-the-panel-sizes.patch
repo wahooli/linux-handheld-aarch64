@@ -1,0 +1,36 @@
+From: Teguh Sobirin <teguh@sobir.in>
+Subject: [PATCH] drm/panel: icna35xx: fix the panel sizes
+
+The panels are portrait, but their sizes were given in landscape, and the
+one of the Odin 3 and the Thor's top screen is 75 x 133 mm. Desktops pick
+their scale from this.
+
+[from AYNTechnologies/linux a6868209968d; 0028's driver already reports the
+ size, so only the numbers change]
+---
+diff --git a/drivers/gpu/drm/panel/panel-chipone-icna35xx.c b/drivers/gpu/drm/panel/panel-chipone-icna35xx.c
+index 189e585..e1eeaf8 100644
+--- a/drivers/gpu/drm/panel/panel-chipone-icna35xx.c
++++ b/drivers/gpu/drm/panel/panel-chipone-icna35xx.c
+@@ -305,8 +305,8 @@ static const struct drm_display_mode icna3520_modes[] = {
+ static struct panel_desc icna3512_desc = {
+ 	.modes = icna3512_modes,
+ 	.num_modes = ARRAY_SIZE(icna3512_modes),
+-	.width_mm = 160,
+-	.height_mm = 89,
++	.width_mm = 89,
++	.height_mm = 160,
+ 	.bpc = 8,
+ 	.lanes = 4,
+ 	.format = MIPI_DSI_FMT_RGB888,
+@@ -330,8 +330,8 @@ static struct panel_desc icna3512_desc = {
+ static struct panel_desc icna3520_desc = {
+ 	.modes = icna3520_modes,
+ 	.num_modes = ARRAY_SIZE(icna3520_modes),
+-	.width_mm = 136,
+-	.height_mm = 68,
++	.width_mm = 75,
++	.height_mm = 133,
+ 	.bpc = 8,
+ 	.lanes = 4,
+ 	.format = MIPI_DSI_FMT_RGB888,

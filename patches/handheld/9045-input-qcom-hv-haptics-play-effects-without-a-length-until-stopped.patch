@@ -1,0 +1,68 @@
+From: Waltteri Hooli <1420194+wahooli@users.noreply.github.com>
+Subject: [PATCH] input: qcom-hv-haptics: play effects without a length until
+ stopped
+
+A replay length of 0 means the effect plays until userspace stops it. A
+constant effect with it stopped at once; only sine effects got a 30 s
+length. Use that for both, and stop them when userspace plays with a value
+of 0, which the driver ignored.
+
+The idea is from AYNTechnologies/linux 4289cae1c5ae, which does it for the
+upstream-bound qcom-spmi-haptics driver.
+---
+diff --git a/drivers/input/misc/qcom-hv-haptics.c b/drivers/input/misc/qcom-hv-haptics.c
+index da5fb2f..c0508d0 100644
+--- a/drivers/input/misc/qcom-hv-haptics.c
++++ b/drivers/input/misc/qcom-hv-haptics.c
+@@ -3141,6 +3141,9 @@ static inline bool is_haptics_runtime_pm_enabled(struct haptics_chip *chip)
+ 
+ #define HAPTICS_AUTO_SUSPEND_MS			1000
+ 
++/* A replay length of 0 plays until stopped; the cap ends one left behind */
++#define HAPTICS_MAX_PLAY_MS			30000
++
+ static void haptics_runtime_disable_action(void *data)
+ {
+ 	pm_runtime_dont_use_autosuspend(data);
+@@ -3208,10 +3211,7 @@ static int haptics_upload_ff_periodic_sine(struct input_dev *dev,
+ 	new_effect.type = FF_CONSTANT;
+ 	new_effect.id = effect->id; //Not used
+ 
+-	if (effect->replay.length != 0)
+-		new_effect.replay.length = effect->replay.length;
+-	else
+-		new_effect.replay.length = 30000; //30 s (it should be infinite)
++	new_effect.replay.length = effect->replay.length;
+ 
+ 	new_effect.u.constant.level = clamp(effect->u.periodic.magnitude, 0, 0x7FFF); //Maximum is 0x7FFF
+ 
+@@ -3264,7 +3264,7 @@ static int haptics_upload_effect(struct input_dev *dev,
+ 			dev->ff->set_gain(dev, gain);
+ 
+ 			//Also, reschedule the stop_work timer
+-			schedule_delayed_work(&chip->stop_work, msecs_to_jiffies(effect->replay.length));
++			schedule_delayed_work(&chip->stop_work, msecs_to_jiffies(effect->replay.length ?: HAPTICS_MAX_PLAY_MS));
+ 		}
+ 
+ 		haptics_runtime_autosuspend_put(chip);
+@@ -3273,7 +3273,7 @@ static int haptics_upload_effect(struct input_dev *dev,
+ 
+ 	switch (effect->type) {
+ 	case FF_CONSTANT:
+-		length_ms = effect->replay.length;
++		length_ms = effect->replay.length ?: HAPTICS_MAX_PLAY_MS;
+ 		level = effect->u.constant.level;
+ 		tmp = get_direct_play_max_amplitude(chip);
+ 		tmp *= level;
+@@ -3383,6 +3383,11 @@ static int haptics_playback(struct input_dev *dev, int effect_id, int val)
+ 		return haptics_enable_play(chip, true);
+ 	}
+ 
++	/* Called in atomic context, so let the work stop it */
++	if (!val && chip->chip_is_playing &&
++	    chip->play.pattern_src == DIRECT_PLAY)
++		mod_delayed_work(system_percpu_wq, &chip->stop_work, 0);
++
+ 	return 0;
+ }
+ 

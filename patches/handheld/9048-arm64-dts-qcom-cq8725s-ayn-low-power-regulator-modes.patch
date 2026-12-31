@@ -1,0 +1,50 @@
+From: Waltteri Hooli <1420194+wahooli@users.noreply.github.com>
+Subject: [PATCH] arm64: dts: qcom: cq8725s-ayn: low-power regulator modes
+
+From AYNTechnologies/linux 2b7519a35cff: let BOB1 and S7I pick their own mode
+and keep L2F and L3F, the Wi-Fi/Bluetooth I/O rails, in low-power mode, in
+place of high-power mode for all four.
+
+S4D and S5F stay always on (9002): re-enabling them at resume can hang the
+SoC, so AYN's change to those two is not taken.
+---
+diff --git a/arch/arm64/boot/dts/qcom/cq8725s-ayn-common.dtsi b/arch/arm64/boot/dts/qcom/cq8725s-ayn-common.dtsi
+index 6eca205..dcd16e3 100644
+--- a/arch/arm64/boot/dts/qcom/cq8725s-ayn-common.dtsi
++++ b/arch/arm64/boot/dts/qcom/cq8725s-ayn-common.dtsi
+@@ -385,7 +385,7 @@
+ 			regulator-name = "vreg_bob1";
+ 			regulator-min-microvolt = <3008000>;
+ 			regulator-max-microvolt = <4000000>;
+-			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_AUTO>;
+ 		};
+ 
+ 		vreg_bob2: bob2 {
+@@ -655,7 +655,7 @@
+ 			regulator-min-microvolt = <1200000>;
+ 			regulator-max-microvolt = <1200000>;
+ 			regulator-always-on;
+-			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_LPM>;
+ 			regulator-allow-set-load;
+ 			regulator-allowed-modes = <RPMH_REGULATOR_MODE_LPM
+ 						   RPMH_REGULATOR_MODE_HPM>;
+@@ -666,7 +666,7 @@
+ 			regulator-min-microvolt = <1800000>;
+ 			regulator-max-microvolt = <1800000>;
+ 			regulator-always-on;
+-			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_LPM>;
+ 			regulator-allow-set-load;
+ 			regulator-allowed-modes = <RPMH_REGULATOR_MODE_LPM
+ 						   RPMH_REGULATOR_MODE_HPM>;
+@@ -755,7 +755,7 @@
+ 			regulator-name = "vreg_s7i_1p2";
+ 			regulator-min-microvolt = <1224000>;
+ 			regulator-max-microvolt = <1340000>;
+-			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_AUTO>;
+ 		};
+ 
+ 		vreg_s8i_0p9: smps8 {
